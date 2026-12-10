@@ -1,0 +1,67 @@
+<div class="patron-wrapper" [class.lectura]="soloLectura">
+  <svg
+    viewBox="0 0 200 200"
+    class="patron-svg"
+    (pointermove)="moverPuntero($event)"
+    (pointerup)="terminarDibujo()"
+    (pointerleave)="terminarDibujo()"
+    (pointercancel)="terminarDibujo()"
+  >
+    <!-- Línea que une los puntos -->
+    <polyline
+      *ngIf="seleccionados().length > 1"
+      [attr.points]="puntosLinea()"
+      fill="none"
+      stroke="#2563eb"
+      stroke-width="6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Los 9 nodos -->
+    <g *ngFor="let p of puntos">
+      <!-- Área táctil invisible más grande -->
+      <circle
+        [attr.cx]="p.x"
+        [attr.cy]="p.y"
+        r="22"
+        fill="transparent"
+        [attr.data-dot]="p.id"
+        (pointerdown)="iniciarDibujo(p.id, $event)"
+        style="cursor: pointer;"
+      />
+      <!-- Círculo visible -->
+      <circle
+        [attr.cx]="p.x"
+        [attr.cy]="p.y"
+        [attr.r]="estaActivo(p.id) ? 11 : 7"
+        [attr.fill]="estaActivo(p.id) ? '#2563eb' : '#cbd5e1'"
+        [attr.stroke]="estaActivo(p.id) ? '#93c5fd' : 'none'"
+        stroke-width="4"
+        pointer-events="none"
+      />
+      <!-- Número de orden (1, 2, 3...) -->
+      <text
+        *ngIf="estaActivo(p.id)"
+        [attr.x]="p.x"
+        [attr.y]="p.y + 4"
+        text-anchor="middle"
+        fill="#ffffff"
+        font-size="10"
+        font-weight="bold"
+        pointer-events="none"
+      >
+        {{ ordenPunto(p.id) }}
+      </text>
+    </g>
+  </svg>
+
+  <div class="patron-footer" *ngIf="!soloLectura">
+    <span class="secuencia">
+      {{ seleccionados().length ? 'Patrón: ' + seleccionados().join('-') : 'Dibuja el patrón' }}
+    </span>
+    <button type="button" class="btn-limpiar" (click)="limpiar()" *ngIf="seleccionados().length">
+      Limpiar
+    </button>
+  </div>
+</div>

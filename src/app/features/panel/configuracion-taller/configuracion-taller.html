@@ -1,0 +1,96 @@
+<div class="config-layout">
+  <!-- Formulario -->
+  <form class="config-card" (ngSubmit)="guardar()">
+    <h3>Datos del Taller</h3>
+    <p class="subtitulo">
+      Esta información aparecerá en tus tickets térmicos y en la página de seguimiento QR.
+    </p>
+
+    <div *ngIf="cargando()" class="info-msg">Cargando datos del taller...</div>
+
+    <div class="logo-uploader">
+      <div class="logo-preview">
+        <img *ngIf="form.logo_url; else sinLogo" [src]="form.logo_url" alt="Logo del taller" />
+        <ng-template #sinLogo><span>Sin Logo</span></ng-template>
+      </div>
+
+      <div class="logo-controles">
+        <label class="btn-subir">
+          📷 Subir Logo
+          <input type="file" accept="image/*" (change)="onLogoSeleccionado($event)" hidden />
+        </label>
+        <button *ngIf="form.logo_url" type="button" class="btn-quitar" (click)="quitarLogo()">
+          Quitar
+        </button>
+        <small>PNG o JPG recomendado (máx. 1.5 MB)</small>
+      </div>
+    </div>
+
+    <div class="campo">
+      <label>Nombre Comercial *</label>
+      <input
+        type="text"
+        [(ngModel)]="form.nombre_comercial"
+        name="nombre_comercial"
+        placeholder="Ej: Movil Evolution Servicio Técnico"
+        required
+      />
+    </div>
+
+    <div class="grid-2">
+      <div class="campo">
+        <label>RUC</label>
+        <input
+          type="text"
+          [(ngModel)]="form.ruc"
+          name="ruc"
+          maxlength="11"
+          placeholder="Ej: 10712345671"
+        />
+      </div>
+
+      <div class="campo">
+        <label>Teléfono / WhatsApp</label>
+        <input
+          type="tel"
+          [(ngModel)]="form.telefono"
+          name="telefono"
+          placeholder="Ej: 966123456"
+        />
+      </div>
+    </div>
+
+    <div class="campo">
+      <label>Dirección del Local</label>
+      <input
+        type="text"
+        [(ngModel)]="form.direccion"
+        name="direccion"
+        placeholder="Ej: Jr. Asamblea 123, Ayacucho"
+      />
+    </div>
+
+    <div *ngIf="error()" class="alert-error">{{ error() }}</div>
+    <div *ngIf="exito()" class="alert-ok">✓ {{ exito() }}</div>
+
+    <button type="submit" class="btn-guardar" [disabled]="guardando()">
+      {{ guardando() ? 'Guardando...' : 'Guardar Configuración' }}
+    </button>
+  </form>
+
+  <!-- Vista previa en tiempo real -->
+  <div class="preview-card">
+    <h4>Vista Previa en Ticket</h4>
+    <div class="ticket-demo">
+      <img *ngIf="form.logo_url" [src]="form.logo_url" alt="Logo" class="ticket-logo" />
+      <h5>{{ form.nombre_comercial || 'NOMBRE DE TU TALLER' }}</h5>
+      <p *ngIf="form.ruc">RUC: {{ form.ruc }}</p>
+      <p *ngIf="form.direccion">{{ form.direccion }}</p>
+      <p *ngIf="form.telefono">Tel: {{ form.telefono }}</p>
+      <div class="linea-demo"></div>
+      <p><strong>COMPROBANTE DE RECEPCIÓN</strong></p>
+      <p class="trk-demo">TRK-A1B2C3</p>
+    </div>
+  </div>
+  <app-gestion-series></app-gestion-series>
+</div>

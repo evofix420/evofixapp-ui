@@ -1,0 +1,118 @@
+<div class="panel-layout">
+  <!-- Barra Superior Moderna -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="taller-identidad">
+        <div class="taller-avatar">⚡</div>
+        <div>
+          <h2>{{ auth.usuarioActual()?.taller?.nombre_comercial || 'Panel del Taller' }}</h2>
+          <div class="user-meta">
+            <span class="status-dot"></span>
+            <span>{{ auth.usuarioActual()?.nombre_completo }}</span>
+            <span class="rol-badge">{{ auth.usuarioActual()?.rol | uppercase }}</span>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-logout" (click)="auth.logout()">
+        <span>Cerrar sesión</span>
+        <span class="logout-icon">↪</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Navegación por Pestañas -->
+  <div class="nav-wrapper">
+    <nav class="tabs-nav" aria-label="Módulos del taller">
+      <button
+        type="button"
+        [class.activa]="tabActiva() === 'estadisticas'"
+        (click)="tabActiva.set('estadisticas')"
+      >
+        📊 Estadísticas
+      </button>
+
+      <button
+        type="button"
+        [class.activa]="tabActiva() === 'ordenes'"
+        (click)="tabActiva.set('ordenes')"
+      >
+        📋 Órdenes y Escáner QR
+      </button>
+
+      <button
+        type="button"
+        [class.activa]="tabActiva() === 'nueva'"
+        (click)="tabActiva.set('nueva')"
+      >
+        📷 Nueva Recepción
+      </button>
+
+      <button
+        type="button"
+        [class.activa]="tabActiva() === 'pos'"
+        (click)="tabActiva.set('pos')"
+      >
+        🧾 Punto de Venta / Ticket
+      </button>
+      
+
+      <button
+        type="button"
+        [class.activa]="tabActiva() === 'productos'"
+        (click)="tabActiva.set('productos')"
+      >
+        📦 Inventario / Productos
+      </button>
+
+      <button
+        type="button"
+        [class.activa]="tabActiva() === 'clientes'"
+        (click)="tabActiva.set('clientes')"
+      >
+        👥 Clientes
+      </button>
+
+      <button
+        type="button"
+        [class.activa]="tabActiva() === 'historial'"
+        (click)="tabActiva.set('historial')"
+      >
+        💰 Caja y Ventas
+      </button>
+
+      <button
+        type="button"
+        [class.activa]="tabActiva() === 'config'"
+        (click)="tabActiva.set('config')"
+      >
+        ⚙️ Mi Taller
+      </button>
+    </nav>
+  </div>
+
+  <!-- Contenido Dinámico -->
+  <main class="panel-content">
+    <app-resumen-estadisticas *ngIf="tabActiva() === 'estadisticas'"></app-resumen-estadisticas>
+
+    <app-lista-ordenes
+      *ngIf="tabActiva() === 'ordenes'"
+      (cobrarOrden)="irACobrarOrden($event)"
+    ></app-lista-ordenes>
+
+    <app-nueva-orden *ngIf="tabActiva() === 'nueva'"></app-nueva-orden>
+
+    <app-punto-venta
+      *ngIf="tabActiva() === 'pos'"
+      [ordenParaCobrar]="ordenSeleccionadaParaCobro()"
+    ></app-punto-venta>
+
+    <app-productos *ngIf="tabActiva() === 'productos'"></app-productos>
+
+    <app-clientes *ngIf="tabActiva() === 'clientes'"></app-clientes>
+
+    <app-historial-ventas *ngIf="tabActiva() === 'historial'"></app-historial-ventas>
+
+    <app-configuracion-taller *ngIf="tabActiva() === 'config'"></app-configuracion-taller>
+  </main>
+</div>

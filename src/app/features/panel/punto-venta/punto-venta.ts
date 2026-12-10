@@ -1,0 +1,483 @@
+import { Component, Input, OnChanges, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ProductosService } from '../../../core/services/productos.service';
+import { VentasService } from '../../../core/services/ventas.service';
+import { ConsultasService } from '../../../core/services/consultas.service';
+import { EscanerCodigoComponent } from '../../../shared/components/escaner-codigo/escaner-codigo';
+import { TicketTermicoComponent } from '../../../shared/components/ticket-termico/ticket-termico';
+
+@Component({
+  selector: 'app-punto-venta',
+  standalone: true,
+  imports: [CommonModule, FormsModule, EscanerCodigoComponent, TicketTermicoComponent],
+  templateUrl: './punto-venta.html',
+  styleUrl: './punto-venta.css'
+})
+export class PuntoVentaComponent implements OnInit, OnChanges {
+  private productosService = inject(ProductosService);
+  private ventasService = inject(VentasService);
+  private consultasService = inject(ConsultasService);
+
+  @Input() ordenParaCobrar: any = null;
+
+  productosCatalogo = signal<any[]>([]);
+  productosFiltrados = signal<any[]>([]);
+  categorias = signal<{ id: number; nombre: string }[]>([]);
+  marcas = signal<{ id: number; nombre: string }[]>([]);
+
+  filtroProducto = '';
+  categoriaFiltroId: number | null = null;
+
+  servicioDesc = '';
+  servicioPrecio: number | null = null;
+
+  carrito = signal<any[]>([]);
+  descuento = 0;
+  efectivoRecibido: number | null = null;
+
+  tipoComprobante = '00';
+  metodoPago = 'efectivo';
+  numeroOperacion = '';
+  clienteDocNum = '';
+  clienteNombre = '';
+  clienteDatosReniec: any = null;
+  buscandoCliente = signal(false);
+
+  ordenVinculada: any = null;
+  mensajeError = signal('');
+  procesando = signal(false);
+  ticketGenerado = signal<any>(null);
+
+  // Verificador y reimpresión de ticket por QR
+  modalVerificarQR = signal(false);
+  codigoTicketBuscar = '';
+  buscandoTicketQR = signal(false);
+  errorTicketQR = signal('');
+
+  // Modal nuevo producto completo
+  modalProducto = signal(false);
+  guardandoProducto = signal(false);
+  errorModalProducto = signal('');
+  nuevoProd = {
+    categoria_id: null as number | null,
+    marca_id: null as number | null,
+    codigo_barras: '',
+    sku: '',
+    nombre: '',
+    descripcion: '',
+    precio_compra: 0,
+    precio_venta: 0,
+    stock: 1,
+    stock_minimo: 2
+  };
+
+  ngOnInit() {
+    this.cargarCatalogo();
+    this.cargarCatalogosAuxiliares();
+  }
+
+  ngOnChanges() {
+    if (this.ordenParaCobrar) {
+      this.ordenVinculada = this.ordenParaCobrar;
+      this.carrito.set([{
+        producto_id: null,
+        stock_max: 999,
+        descripcion: `Reparación: ${this.ordenParaCobrar.modelo} (${this.ordenParaCobrar.codigo_tracking})`,
+        cantidad: 1,
+        precio_unitario: Number(this.ordenParaCobrar.costo_total || 0)
+      }]);
+    }
+  }
+
+  cargarCatalogosAuxiliares() {
+    this.productosService.obtenerCatalogos().subscribe({
+      next: (res) => {
+        if (res.ok) {
+          this.categorias.set(res.categorias || []);
+          this.marcas.set(res.marcas || []);
+        }
+      }
+    });
+  }
+
+  onClienteDocChange() {
+    const num = this.clienteDocNum.trim();
+    this.clienteDatosReniec = null;
+
+    if (num.length !== 8 && num.length !== 11) return;
+
+    if (num.length === 11 && this.tipoComprobante !== '01') {
+      this.tipoComprobante = '01';
+    }
+
+    this.buscandoCliente.set(true);
+    this.consultasService.buscarDocumento(num).subscribe({
+      next: (res) => {
+        this.buscandoCliente.set(false);
+        if (res.ok && res.datos) {
+          this.clienteDatosReniec = res.datos;
+          this.clienteNombre = res.datos.nombre_completo || res.datos.razon_social || '';
+        }
+      },
+      error: () => this.buscandoCliente.set(false)
+    });
+  }
+
+  cargarCatalogo() {
+    this.productosService.listar().subscribe({
+      next: (res) => {
+        this.productosCatalogo.set(res.productos || []);
+        this.filtrarCatalogo();
+      }
+    });
+  }
+
+  seleccionarCategoriaFiltro(catId: number | null) {
+    this.categoriaFiltroId = catId;
+    this.filtrarCatalogo();
+  }
+
+  filtrarCatalogo() {
+    const q = this.filtroProducto.toLowerCase().trim();
+    const filtrados = this.productosCatalogo().filter(p => {
+      const coincideCat = this.categoriaFiltroId === null || Number(p.categoria_id) === this.categoriaFiltroId;
+      if (!coincideCat) return false;
+      if (!q) return true;
+
+      return (
+        p.nombre.toLowerCase().includes(q) ||
+        (p.codigo_barras && p.codigo_barras.toLowerCase().includes(q)) ||
+        (p.sku && p.sku.toLowerCase().includes(q))
+      );
+    });
+    this.productosFiltrados.set(filtrados);
+  }
+
+  procesarEnterBuscador() {
+    const val = this.filtroProducto.trim();
+    if (!val) return;
+
+    // Si se escanea un QR de ticket SUNAT (con '|') o URL de ticket con pistola láser
+    if (val.includes('|') || val.includes('/ticket/')) {
+      this.buscarTicketPorQR(val);
+      this.filtroProducto = '';
+      this.filtrarCatalogo();
+      return;
+    }
+
+    const exacto = this.productosCatalogo().find(p => p.codigo_barras === val);
+    if (exacto) {
+      this.agregarProductoAlCarrito(exacto);
+      this.filtroProducto = '';
+      this.filtrarCatalogo();
+    } else if (this.productosFiltrados().length === 1) {
+      this.agregarProductoAlCarrito(this.productosFiltrados()[0]);
+      this.filtroProducto = '';
+      this.filtrarCatalogo();
+    }
+  }
+
+  escanearYAgregar(codigo: string) {
+    this.mensajeError.set('');
+    const limpio = codigo.trim();
+
+    // Si el escáner principal lee el QR de un ticket emitido, lo abre directamente
+    if (limpio.includes('|') || limpio.includes('/ticket/')) {
+      this.buscarTicketPorQR(limpio);
+      return;
+    }
+
+    this.productosService.buscarPorBarras(limpio).subscribe({
+      next: (res) => this.agregarProductoAlCarrito(res.producto),
+      error: (err) => this.mensajeError.set(err.error?.mensaje || 'Producto no encontrado')
+    });
+  }
+
+  agregarProductoAlCarrito(prod: any) {
+    if (prod.stock <= 0) {
+      this.mensajeError.set(`Sin stock disponible para ${prod.nombre}`);
+      return;
+    }
+    this.mensajeError.set('');
+
+    this.carrito.update(items => {
+      const idx = items.findIndex(i => i.producto_id === prod.id);
+      if (idx >= 0) {
+        if (items[idx].cantidad + 1 > prod.stock) {
+          this.mensajeError.set(`Stock máximo alcanzado (${prod.stock} uds)`);
+          return items;
+        }
+        items[idx].cantidad += 1;
+        return [...items];
+      }
+      return [...items, {
+        producto_id: prod.id,
+        stock_max: prod.stock,
+        descripcion: prod.nombre,
+        cantidad: 1,
+        precio_unitario: Number(prod.precio_venta)
+      }];
+    });
+  }
+
+  agregarServicioLibre() {
+    if (!this.servicioDesc.trim() || !this.servicioPrecio || this.servicioPrecio <= 0) return;
+    this.carrito.update(items => [
+      ...items,
+      {
+        producto_id: null,
+        stock_max: 999,
+        descripcion: this.servicioDesc.trim(),
+        cantidad: 1,
+        precio_unitario: Number(this.servicioPrecio)
+      }
+    ]);
+    this.servicioDesc = '';
+    this.servicioPrecio = null;
+  }
+
+  cambiarCantidad(index: number, delta: number) {
+    this.carrito.update(items => {
+      const item = items[index];
+      const nueva = item.cantidad + delta;
+      if (nueva <= 0) return items.filter((_, i) => i !== index);
+      if (nueva > item.stock_max) {
+        this.mensajeError.set(`Solo hay ${item.stock_max} unidades en stock`);
+        return items;
+      }
+      item.cantidad = nueva;
+      return [...items];
+    });
+  }
+
+  actualizarPrecioItem(index: number, nuevoPrecio: number) {
+    const valor = Math.max(0, Number(nuevoPrecio || 0));
+    this.carrito.update(items => {
+      items[index].precio_unitario = valor;
+      return [...items];
+    });
+  }
+
+  quitarItem(index: number) {
+    this.carrito.update(items => items.filter((_, i) => i !== index));
+  }
+
+  limpiarCarrito() {
+    this.carrito.set([]);
+    this.descuento = 0;
+    this.efectivoRecibido = null;
+    this.ordenVinculada = null;
+    this.mensajeError.set('');
+  }
+
+  subtotalBruto(): number {
+    return this.carrito().reduce((acc, i) => acc + i.cantidad * i.precio_unitario, 0);
+  }
+
+  montoACobrarAhora(): number {
+    const neto = Math.max(0, this.subtotalBruto() - Number(this.descuento || 0));
+    if (this.ordenVinculada) {
+      return Math.max(0, neto - Number(this.ordenVinculada.total_pagado || 0));
+    }
+    return neto;
+  }
+
+  vueltoCalculado(): number {
+    if (this.metodoPago !== 'efectivo' || !this.efectivoRecibido) return 0;
+    return Math.max(0, Number((this.efectivoRecibido - this.montoACobrarAhora()).toFixed(2)));
+  }
+
+  fijarEfectivoRapido(monto: number) {
+    this.efectivoRecibido = monto;
+  }
+
+  emitirVenta() {
+    if (this.carrito().length === 0) {
+      this.mensajeError.set('Agrega al menos un producto o servicio para cobrar');
+      return;
+    }
+
+    if (this.tipoComprobante === '01' && (this.clienteDocNum.trim().length !== 11 || !this.clienteNombre.trim())) {
+      this.mensajeError.set('Para Factura debes ingresar RUC de 11 dígitos y Razón Social');
+      return;
+    }
+
+    if (
+      this.metodoPago === 'efectivo' &&
+      this.efectivoRecibido !== null &&
+      this.efectivoRecibido > 0 &&
+      this.efectivoRecibido < this.montoACobrarAhora()
+    ) {
+      this.mensajeError.set('El efectivo recibido es menor al importe a cobrar');
+      return;
+    }
+
+    this.procesando.set(true);
+    this.mensajeError.set('');
+
+    const efectivoIngresado = this.metodoPago === 'efectivo' ? Number(this.efectivoRecibido || 0) : 0;
+    const vueltoFinal = this.vueltoCalculado();
+
+    const payload: any = {
+      tipo_comprobante: this.tipoComprobante,
+      cliente_id: this.ordenVinculada?.cliente_id || null,
+      orden_id: this.ordenVinculada?.id || null,
+      items: this.carrito(),
+      descuento: Number(this.descuento || 0),
+      metodo_pago: this.metodoPago,
+      numero_operacion: this.metodoPago !== 'efectivo' ? (this.numeroOperacion.trim() || null) : null,
+      monto_pagado: this.montoACobrarAhora()
+    };
+
+    if (!this.ordenVinculada && this.clienteDocNum.trim()) {
+      const docLimpio = this.clienteDocNum.trim();
+      const esRuc = docLimpio.length === 11;
+      payload.cliente_nuevo = {
+        tipo_doc_codigo: esRuc ? '6' : '1',
+        numero_documento: docLimpio,
+        nombres: esRuc ? null : (this.clienteDatosReniec?.nombres || this.clienteNombre.trim()),
+        apellido_paterno: esRuc ? null : (this.clienteDatosReniec?.apellido_paterno || ''),
+        apellido_materno: esRuc ? null : (this.clienteDatosReniec?.apellido_materno || ''),
+        razon_social: esRuc ? (this.clienteDatosReniec?.razon_social || this.clienteNombre.trim()) : null,
+        nombre_completo: this.clienteNombre.trim() || 'CLIENTE'
+      };
+    }
+
+    this.ventasService.emitirTicket(payload).subscribe({
+      next: (res) => {
+        this.procesando.set(false);
+        const ticket = res.ticket;
+        if (ticket?.pago && efectivoIngresado > 0) {
+          ticket.pago.efectivo_recibido = efectivoIngresado;
+          ticket.pago.vuelto = vueltoFinal;
+        }
+        this.ticketGenerado.set(ticket);
+        this.limpiarCarrito();
+        this.clienteDocNum = '';
+        this.clienteNombre = '';
+        this.clienteDatosReniec = null;
+        this.numeroOperacion = '';
+        this.cargarCatalogo();
+      },
+      error: (err) => {
+        this.procesando.set(false);
+        this.mensajeError.set(err.error?.mensaje || 'Error al emitir el comprobante');
+      }
+    });
+  }
+
+  // --- Verificador y Reimpresión de Ticket por QR ---
+  abrirVerificadorQR() {
+    this.codigoTicketBuscar = '';
+    this.errorTicketQR.set('');
+    this.modalVerificarQR.set(true);
+  }
+
+  buscarTicketPorQR(codigoParam?: string) {
+    const codigo = (codigoParam ?? this.codigoTicketBuscar).trim();
+    if (!codigo) return;
+
+    this.buscandoTicketQR.set(true);
+    this.errorTicketQR.set('');
+
+    this.ventasService.consultarPorQR(codigo).subscribe({
+      next: (res) => {
+        this.buscandoTicketQR.set(false);
+        if (res.ok && res.ticket) {
+          this.modalVerificarQR.set(false);
+          this.ticketGenerado.set(res.ticket);
+        }
+      },
+      error: (err) => {
+        this.buscandoTicketQR.set(false);
+        const msg = err.error?.mensaje || 'No se encontró ningún comprobante con ese QR';
+        this.errorTicketQR.set(msg);
+        if (!this.modalVerificarQR()) {
+          this.mensajeError.set(msg);
+        }
+      }
+    });
+  }
+
+  // --- Modal Nuevo Repuesto Completo ---
+  abrirModalNuevoProducto() {
+    this.errorModalProducto.set('');
+    this.nuevoProd = {
+      categoria_id: null,
+      marca_id: null,
+      codigo_barras: '',
+      sku: '',
+      nombre: '',
+      descripcion: '',
+      precio_compra: 0,
+      precio_venta: 0,
+      stock: 1,
+      stock_minimo: 2
+    };
+    this.modalProducto.set(true);
+  }
+
+  generarCodigoBarrasRapido() {
+    this.nuevoProd.codigo_barras = '775' + Math.floor(1000000000 + Math.random() * 9000000000).toString();
+  }
+
+  crearCategoriaRapida() {
+    const nombre = prompt('Nombre de la nueva categoría (Ej: Pantallas, Baterías, Pines, Equipos):');
+    if (!nombre?.trim()) return;
+
+    this.productosService.crearCategoria(nombre).subscribe({
+      next: (res) => {
+        if (res.ok && res.categoria) {
+          this.categorias.update(lista => [...lista, res.categoria]);
+          this.nuevoProd.categoria_id = res.categoria.id;
+        }
+      },
+      error: (err) => this.errorModalProducto.set(err.error?.mensaje || 'No se pudo crear la categoría')
+    });
+  }
+
+  crearMarcaRapida() {
+    const nombre = prompt('Nombre de la nueva marca (Ej: Samsung, Xiaomi, Honor, Apple):');
+    if (!nombre?.trim()) return;
+
+    this.productosService.crearMarca(nombre).subscribe({
+      next: (res) => {
+        if (res.ok && res.marca) {
+          this.marcas.update(lista => [...lista, res.marca]);
+          this.nuevoProd.marca_id = res.marca.id;
+        }
+      },
+      error: (err) => this.errorModalProducto.set(err.error?.mensaje || 'No se pudo crear la marca')
+    });
+  }
+
+  calcularGananciaNuevoProd(): number {
+    return Number((Number(this.nuevoProd.precio_venta || 0) - Number(this.nuevoProd.precio_compra || 0)).toFixed(2));
+  }
+
+  guardarNuevoProducto() {
+    if (!this.nuevoProd.nombre.trim() || this.nuevoProd.precio_venta <= 0) {
+      this.errorModalProducto.set('El nombre y un precio de venta mayor a 0 son obligatorios.');
+      return;
+    }
+
+    this.guardandoProducto.set(true);
+    this.errorModalProducto.set('');
+
+    this.productosService.crear(this.nuevoProd).subscribe({
+      next: (res) => {
+        this.guardandoProducto.set(false);
+        this.modalProducto.set(false);
+        this.cargarCatalogo();
+        if (res.producto && res.producto.stock > 0) {
+          this.agregarProductoAlCarrito(res.producto);
+        }
+      },
+      error: (err) => {
+        this.guardandoProducto.set(false);
+        this.errorModalProducto.set(err.error?.mensaje || 'Error al guardar repuesto');
+      }
+    });
+  }
+}

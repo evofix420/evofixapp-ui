@@ -1,0 +1,150 @@
+<div class="cli-card">
+  <div class="cli-header">
+    <div>
+      <h3>Directorio de Clientes</h3>
+      <small>Gestiona datos de contacto, DNI/RUC y acceso rápido a WhatsApp</small>
+    </div>
+    <button type="button" class="btn-nuevo" (click)="abrirModalNuevo()">
+      + Nuevo Cliente
+    </button>
+  </div>
+
+  <div class="filtros-bar">
+    <input
+      type="text"
+      [(ngModel)]="busqueda"
+      (keyup.enter)="cargarClientes()"
+      placeholder="🔍 Buscar por DNI, RUC, nombre o teléfono..."
+    />
+    <button type="button" class="btn-buscar" (click)="cargarClientes()">Buscar</button>
+  </div>
+
+  <div *ngIf="cargando()" class="info-msg">Cargando clientes...</div>
+
+  <div class="tabla-responsive" *ngIf="!cargando()">
+    <table>
+      <thead>
+        <tr>
+          <th>Documento</th>
+          <th>Cliente / Razón Social</th>
+          <th>Teléfono / WhatsApp</th>
+          <th>Dirección / Email</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let cli of clientes()">
+          <td>
+            <span class="badge-doc">{{ etiquetaDoc(cli.tipo_doc_codigo) }}</span>
+            <strong>{{ cli.numero_documento }}</strong>
+          </td>
+          <td>
+            <strong>
+              {{ cli.razon_social || (cli.nombres + ' ' + (cli.apellido_paterno || '') + ' ' + (cli.apellido_materno || '')) }}
+            </strong>
+          </td>
+          <td>
+            <div class="tel-celda" *ngIf="cli.telefono; else sinTel">
+              <span>{{ cli.telefono }}</span>
+              <a
+                class="btn-wa"
+                [href]="'https://wa.me/51' + cli.telefono.replace(/\D/g, '')"
+                target="_blank"
+                title="Escribir por WhatsApp"
+              >
+                WhatsApp ↗
+              </a>
+            </div>
+            <ng-template #sinTel><span class="sub-text">—</span></ng-template>
+          </td>
+          <td>
+            <div>{{ cli.direccion || '—' }}</div>
+            <div class="sub-text" *ngIf="cli.email">{{ cli.email }}</div>
+          </td>
+          <td class="acciones">
+            <button type="button" class="btn-edit" (click)="abrirModalEditar(cli)">Editar</button>
+            <button type="button" class="btn-del" (click)="eliminar(cli)">Eliminar</button>
+          </td>
+        </tr>
+        <tr *ngIf="clientes().length === 0">
+          <td colspan="5" class="vacio">No se encontraron clientes registrados.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Crear / Editar Cliente -->
+<div class="modal-overlay" *ngIf="modalAbierto()">
+  <div class="modal-box">
+    <h4>{{ editandoId() ? 'Editar Cliente' : 'Registrar Nuevo Cliente' }}</h4>
+
+    <div class="grid-2">
+      <div class="campo">
+        <label>Tipo de Documento</label>
+        <select [(ngModel)]="form.tipo_doc_codigo">
+          <option value="1">DNI (8 dígitos)</option>
+          <option value="6">RUC (11 dígitos)</option>
+          <option value="4">Carné Extranjería</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label>N° Documento * <small *ngIf="buscandoDoc()">(Buscando...)</small></label>
+        <input
+          type="text"
+          [(ngModel)]="form.numero_documento"
+          (ngModelChange)="onDocumentoInput()"
+          maxlength="12"
+          placeholder="Ej: 71234567"
+        />
+      </div>
+    </div>
+
+    <div *ngIf="form.tipo_doc_codigo !== '6'">
+      <div class="campo">
+        <label>Nombres *</label>
+        <input type="text" [(ngModel)]="form.nombres" />
+      </div>
+      <div class="grid-2">
+        <div class="campo">
+          <label>Apellido Paterno</label>
+          <input type="text" [(ngModel)]="form.apellido_paterno" />
+        </div>
+        <div class="campo">
+          <label>Apellido Materno</label>
+          <input type="text" [(ngModel)]="form.apellido_materno" />
+        </div>
+      </div>
+    </div>
+
+    <div class="campo" *ngIf="form.tipo_doc_codigo === '6'">
+      <label>Razón Social *</label>
+      <input type="text" [(ngModel)]="form.razon_social" />
+    </div>
+
+    <div class="grid-2">
+      <div class="campo">
+        <label>Teléfono / WhatsApp</label>
+        <input type="tel" [(ngModel)]="form.telefono" placeholder="966123456" />
+      </div>
+      <div class="campo">
+        <label>Correo Electrónico</label>
+        <input type="email" [(ngModel)]="form.email" placeholder="cliente@correo.com" />
+      </div>
+    </div>
+
+    <div class="campo">
+      <label>Dirección</label>
+      <input type="text" [(ngModel)]="form.direccion" placeholder="Av. / Jr. / Referencia" />
+    </div>
+
+    <div *ngIf="errorModal()" class="error-msg">{{ errorModal() }}</div>
+
+    <div class="modal-acciones">
+      <button type="button" class="btn-guardar" [disabled]="guardando()" (click)="guardar()">
+        {{ guardando() ? 'Guardando...' : 'Guardar Cliente' }}
+      </button>
+      <button type="button" class="btn-cancelar" (click)="modalAbierto.set(false)">Cancelar</button>
+    </div>
+  </div>
+</div>

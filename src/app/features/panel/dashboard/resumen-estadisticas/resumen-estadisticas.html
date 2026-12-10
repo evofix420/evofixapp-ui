@@ -1,0 +1,182 @@
+<div class="stats-dashboard">
+  <!-- Encabezado -->
+  <div class="stats-topbar">
+    <div>
+      <h2>📊 Resumen General del Taller</h2>
+      <p>Métricas de ingresos, flujo de reparaciones e inventario en tiempo real</p>
+    </div>
+    <button type="button" class="btn-refresh" (click)="cargar()" [disabled]="cargando()">
+      {{ cargando() ? 'Actualizando...' : '🔄 Actualizar' }}
+    </button>
+  </div>
+
+  <!-- Skeleton / Carga -->
+  <div *ngIf="cargando() && !datos()" class="loading-box">
+    Cargando estadísticas del negocio...
+  </div>
+
+  <ng-container *ngIf="datos() as d">
+    <!-- 4 Tarjetas KPI -->
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-green">
+        <div class="kpi-head">
+          <span>Ventas de Hoy</span>
+          <span class="kpi-icon">💵</span>
+        </div>
+        <strong class="kpi-valor">S/ {{ d.kpis.ventas_hoy_monto | number:'1.2-2' }}</strong>
+        <small>{{ d.kpis.ventas_hoy_cantidad }} comprobante(s) emitido(s)</small>
+      </div>
+
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-head">
+          <span>Ingresos del Mes</span>
+          <span class="kpi-icon">📈</span>
+        </div>
+        <strong class="kpi-valor">S/ {{ d.kpis.ventas_mes_monto | number:'1.2-2' }}</strong>
+        <small>{{ d.kpis.ventas_mes_cantidad }} ventas en el mes actual</small>
+      </div>
+
+      <div class="kpi-card kpi-indigo">
+        <div class="kpi-head">
+          <span>Equipos en Taller</span>
+          <span class="kpi-icon">🛠️</span>
+        </div>
+        <strong class="kpi-valor">{{ d.kpis.ordenes_activas }}</strong>
+        <small>{{ d.kpis.ordenes_listas }} listo(s) para entregar</small>
+      </div>
+
+      <div class="kpi-card kpi-amber">
+        <div class="kpi-head">
+          <span>Saldo por Cobrar</span>
+          <span class="kpi-icon">⏳</span>
+        </div>
+        <strong class="kpi-valor">S/ {{ d.kpis.saldo_por_cobrar | number:'1.2-2' }}</strong>
+        <small>{{ d.kpis.productos_bajo_stock }} repuesto(s) con stock crítico</small>
+      </div>
+    </section>
+
+    <!-- Fila Central: Gráfico 7 días + Métodos de Pago -->
+    <section class="charts-grid">
+      <!-- Gráfico de barras 7 días -->
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h3>Ingresos Últimos 7 Días</h3>
+          <span class="badge-soft">Soles (PEN)</span>
+        </div>
+
+        <div class="bar-chart">
+          <div class="bar-col" *ngFor="let item of d.grafico_7_dias">
+            <span class="bar-amount">S/ {{ item.total | number:'1.0-0' }}</span>
+            <div class="bar-track">
+              <div
+                class="bar-fill"
+                [style.height.%]="alturaBarra(item.total)"
+                [title]="item.fecha + ': S/ ' + (item.total | number:'1.2-2') + ' (' + item.cantidad + ' ventas)'"
+              ></div>
+            </div>
+            <span class="bar-label">{{ item.etiqueta }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Métodos de Pago del Mes -->
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h3>Cobros por Método (Mes)</h3>
+          <span class="badge-soft">Distribución</span>
+        </div>
+
+        <div class="metodos-list" *ngIf="d.por_metodo_pago?.length > 0; else sinPagosTpl">
+          <div class="metodo-item" *ngFor="let m of d.por_metodo_pago">
+            <div class="metodo-top">
+              <strong>{{ m.metodo | uppercase }}</strong>
+              <span>S/ {{ m.total | number:'1.2-2' }} ({{ m.porcentaje }}%)</span>
+            </div>
+            <div class="progress-bg">
+              <div class="progress-fill" [style.width.%]="m.porcentaje"></div>
+            </div>
+          </div>
+        </div>
+
+        <ng-template #sinPagosTpl>
+          <p class="empty-msg">Aún no hay pagos registrados este mes.</p>
+        </ng-template>
+      </div>
+    </section>
+
+    <!-- Fila Inferior: Estado Taller + Últimas Ventas + Stock Bajo -->
+    <section class="bottom-grid">
+      <!-- Estado de Órdenes -->
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h3>Estado de Reparaciones</h3>
+        </div>
+        <div class="estados-list">
+          <div class="estado-row">
+            <span>📥 Recibidos</span>
+            <strong>{{ d.estados_taller.recibido }}</strong>
+          </div>
+          <div class="estado-row">
+            <span>🔍 En Diagnóstico</span>
+            <strong>{{ d.estados_taller.en_diagnostico }}</strong>
+          </div>
+          <div class="estado-row">
+            <span>⏳ Esperando Repuesto</span>
+            <strong>{{ d.estados_taller.esperando_repuesto }}</strong>
+          </div>
+          <div class="estado-row">
+            <span>🔧 En Reparación</span>
+            <strong>{{ d.estados_taller.en_reparacion }}</strong>
+          </div>
+          <div class="estado-row destacado-listo">
+            <span>✅ Listos para Entrega</span>
+            <strong>{{ d.estados_taller.listo }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Últimas Ventas -->
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h3>Últimos Comprobantes</h3>
+        </div>
+        <div class="ventas-mini" *ngIf="d.ultimas_ventas?.length > 0; else sinVentasTpl">
+          <div class="venta-row" *ngFor="let v of d.ultimas_ventas">
+            <div>
+              <strong>{{ v.documento }}</strong>
+              <small>{{ v.cliente }}</small>
+            </div>
+            <div class="der">
+              <strong class="monto-verde">S/ {{ v.total | number:'1.2-2' }}</strong>
+              <small>{{ v.metodo_pago | uppercase }}</small>
+            </div>
+          </div>
+        </div>
+        <ng-template #sinVentasTpl>
+          <p class="empty-msg">Sin ventas recientes.</p>
+        </ng-template>
+      </div>
+
+      <!-- Alertas de Stock Bajo -->
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h3>⚠️ Alertas de Stock Bajo</h3>
+        </div>
+        <div class="stock-list" *ngIf="d.productos_bajo_stock?.length > 0; else stockOkTpl">
+          <div class="stock-row" *ngFor="let p of d.productos_bajo_stock">
+            <div>
+              <strong>{{ p.nombre }}</strong>
+              <small>{{ p.codigo || 'Sin SKU' }}</small>
+            </div>
+            <span class="stock-pill" [class.agotado]="p.stock === 0">
+              {{ p.stock === 0 ? 'AGOTADO' : p.stock + ' unid.' }}
+            </span>
+          </div>
+        </div>
+        <ng-template #stockOkTpl>
+          <p class="empty-msg">Todo el inventario tiene stock saludable.</p>
+        </ng-template>
+      </div>
+    </section>
+  </ng-container>
+</div>

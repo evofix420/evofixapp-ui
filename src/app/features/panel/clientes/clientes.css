@@ -1,0 +1,31 @@
+.cli-card { background: #fff; padding: 1.5rem; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.cli-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+.cli-header h3 { margin: 0; color: #0f172a; }
+.cli-header small { color: #64748b; }
+.btn-nuevo { padding: 0.65rem 1.1rem; background: #16a34a; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+.filtros-bar { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.filtros-bar input { flex: 1; padding: 0.6rem; border: 1px solid #cbd5e1; border-radius: 8px; }
+.btn-buscar { padding: 0.6rem 1.1rem; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+.tabla-responsive { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th { text-align: left; background: #f1f5f9; padding: 0.75rem; color: #334155; border-bottom: 2px solid #e2e8f0; }
+td { padding: 0.75rem; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+.badge-doc { background: #e2e8f0; color: #334155; padding: 0.15rem 0.45rem; border-radius: 4px; font-size: 0.72rem; font-weight: 700; margin-right: 0.4rem; }
+.tel-celda { display: flex; align-items: center; gap: 0.5rem; }
+.btn-wa { background: #dcfce7; color: #15803d; padding: 0.2rem 0.5rem; border-radius: 6px; text-decoration: none; font-size: 0.75rem; font-weight: 700; }
+.sub-text { font-size: 0.75rem; color: #64748b; }
+.vacio { text-align: center; color: #94a3b8; padding: 2rem; }
+.acciones { display: flex; gap: 0.4rem; }
+.btn-edit { padding: 0.4rem 0.7rem; background: #0f172a; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 0.78rem; }
+.btn-del { padding: 0.4rem 0.7rem; background: #dc2626; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 0.78rem; }
+.modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.6); display: flex; align-items: center; justify-content: center; z-index: 999; padding: 1rem; }
+.modal-box { background: #fff; padding: 1.5rem; border-radius: 12px; width: 100%; max-width: 480px; max-height: 90vh; overflow-y: auto; }
+.modal-box h4 { margin: 0 0 1rem; color: #0f172a; }
+.campo { margin-bottom: 0.75rem; }
+.campo label { display: block; font-size: 0.78rem; font-weight: 600; color: #475569; margin-bottom: 0.25rem; }
+.campo input, .campo select { width: 100%; padding: 0.55rem; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.error-msg { background: #fee2e2; color: #991b1b; padding: 0.5rem; border-radius: 6px; font-size: 0.82rem; margin-bottom: 0.75rem; }
+.modal-acciones { display: flex; gap: 0.5rem; margin-top: 1rem; }
+.btn-guardar { flex: 1; padding: 0.7rem; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+.btn-cancelar { padding: 0.7rem 1rem; background: #e2e8f0; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }

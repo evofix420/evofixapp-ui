@@ -1,0 +1,205 @@
+.config-layout {
+  display: grid;
+  grid-template-columns: 1.4fr 0.9fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.config-card,
+.preview-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.4rem;
+}
+
+.config-card h3,
+.preview-card h4 {
+  margin: 0 0 0.35rem;
+  color: #0f172a;
+}
+
+.subtitulo {
+  margin: 0 0 1.2rem;
+  font-size: 0.86rem;
+  color: #64748b;
+}
+
+.logo-uploader {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+  padding: 0.85rem;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+}
+
+.logo-preview {
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.logo-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.logo-controles small {
+  width: 100%;
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+.btn-subir {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  padding: 0.4rem 0.75rem;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-quitar {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: none;
+  padding: 0.4rem 0.7rem;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.9rem;
+}
+
+.campo label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.campo input {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.alert-ok {
+  background: #dcfce7;
+  color: #166534;
+  padding: 0.7rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin-bottom: 0.9rem;
+}
+
+.alert-error {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 0.7rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin-bottom: 0.9rem;
+}
+
+.btn-guardar {
+  width: 100%;
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  padding: 0.75rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-guardar:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Vista previa del ticket */
+.ticket-demo {
+  margin-top: 0.85rem;
+  padding: 1rem;
+  background: #ffffff;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+  font-family: 'Courier New', Courier, monospace;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #0f172a;
+}
+
+.ticket-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  margin-bottom: 0.4rem;
+}
+
+.ticket-demo h5 {
+  margin: 0 0 0.2rem;
+  font-size: 0.92rem;
+  text-transform: uppercase;
+}
+
+.ticket-demo p {
+  margin: 0.15rem 0;
+}
+
+.linea-demo {
+  border-top: 1px dashed #0f172a;
+  margin: 0.5rem 0;
+}
+
+.trk-demo {
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+@media (max-width: 780px) {
+  .config-layout {
+    grid-template-columns: 1fr;
+  }
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,294 @@
+<form class="form-orden" (ngSubmit)="registrarOrden()">
+  <!-- 1. Datos del Cliente -->
+  <fieldset class="seccion-card">
+    <legend>1. Datos del Cliente</legend>
+
+    <div class="grid-3">
+      <div class="campo">
+        <label>N° Documento (DNI / RUC) *</label>
+        <div class="input-con-boton">
+          <input
+            type="text"
+            [(ngModel)]="form.numero_documento"
+            name="numero_documento"
+            maxlength="11"
+            (blur)="buscarDocumento()"
+            (keyup.enter)="buscarDocumento()"
+            placeholder="Ej: 71234567"
+            required
+          />
+          <button type="button" class="btn-lupa" (click)="buscarDocumento()" [disabled]="buscandoDoc()">
+            {{ buscandoDoc() ? '...' : '🔍' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="campo">
+        <label>Teléfono / WhatsApp</label>
+        <input
+          type="tel"
+          [(ngModel)]="form.telefono"
+          name="telefono"
+          placeholder="Ej: 966123456"
+        />
+      </div>
+
+      <div class="campo" *ngIf="form.tipo_doc_codigo === '6'">
+        <label>Razón Social</label>
+        <input
+          type="text"
+          [(ngModel)]="form.razon_social"
+          name="razon_social"
+          placeholder="Nombre de la empresa"
+        />
+      </div>
+    </div>
+
+    <div class="grid-3" *ngIf="form.tipo_doc_codigo !== '6'">
+      <div class="campo">
+        <label>Nombres</label>
+        <input type="text" [(ngModel)]="form.nombres" name="nombres" placeholder="Nombres" />
+      </div>
+      <div class="campo">
+        <label>Apellido Paterno</label>
+        <input type="text" [(ngModel)]="form.apellido_paterno" name="apellido_paterno" placeholder="Apellido paterno" />
+      </div>
+      <div class="campo">
+        <label>Apellido Materno</label>
+        <input type="text" [(ngModel)]="form.apellido_materno" name="apellido_materno" placeholder="Apellido materno" />
+      </div>
+    </div>
+  </fieldset>
+
+  <!-- 2. Datos del Equipo y Seguridad -->
+  <fieldset class="seccion-card">
+    <legend>2. Datos del Equipo y Falla</legend>
+
+    <div class="grid-3">
+      <div class="campo">
+        <label>Modelo del Equipo *</label>
+        <input
+          type="text"
+          [(ngModel)]="form.modelo"
+          name="modelo"
+          placeholder="Ej: Samsung A26, iPhone 13"
+          required
+        />
+      </div>
+
+      <div class="campo">
+        <label>IMEI / N° de Serie</label>
+        <input
+          type="text"
+          [(ngModel)]="form.serie_imei"
+          name="serie_imei"
+          placeholder="Opcional"
+        />
+      </div>
+
+      <div class="campo">
+        <label>Color</label>
+        <input
+          type="text"
+          [(ngModel)]="form.color"
+          name="color"
+          placeholder="Ej: Negro, Azul"
+        />
+      </div>
+    </div>
+
+    <div class="grid-seguridad">
+      <div class="col-campos">
+        <div class="campo">
+          <label>PIN / Contraseña</label>
+          <input
+            type="text"
+            [(ngModel)]="form.clave_equipo"
+            name="clave_equipo"
+            placeholder="Ej: 1234 o sin clave"
+          />
+        </div>
+
+        <div class="campo">
+          <label>Falla / Problema Reportado *</label>
+          <textarea
+            [(ngModel)]="form.falla_reportada"
+            name="falla_reportada"
+            rows="2"
+            required
+            placeholder="Ej: Pantalla rota, no carga, sin señal..."
+          ></textarea>
+        </div>
+
+        <div class="campo">
+          <label>Observaciones de Ingreso</label>
+          <input
+            type="text"
+            [(ngModel)]="form.observaciones"
+            name="observaciones"
+            placeholder="Ej: Sin chip, tapa rajada, sin cargador"
+          />
+        </div>
+      </div>
+
+      <div class="col-patron">
+        <label>Patrón de Desbloqueo</label>
+        <app-patron-desbloqueo
+          [patron]="form.patron_desbloqueo"
+          (patronChange)="form.patron_desbloqueo = $event"
+        ></app-patron-desbloqueo>
+      </div>
+    </div>
+  </fieldset>
+
+  <!-- 3. Evidencia Fotográfica -->
+  <fieldset class="seccion-card">
+    <legend>3. Evidencia Fotográfica (Opcional)</legend>
+    <app-camara-evidencia (fotosCambiadas)="onFotosChange($event)"></app-camara-evidencia>
+  </fieldset>
+
+  <!-- 4. Presupuesto y Adelanto -->
+  <fieldset class="seccion-card">
+    <legend>4. Presupuesto y Adelanto</legend>
+    <div class="grid-3">
+      <div class="campo">
+        <label>Costo Estimado (S/)</label>
+        <input type="number" [(ngModel)]="form.costo_total" name="costo_total" min="0" step="0.5" />
+      </div>
+
+      <div class="campo">
+        <label>Adelanto / A cuenta (S/)</label>
+        <input type="number" [(ngModel)]="form.adelanto" name="adelanto" min="0" step="0.5" />
+      </div>
+
+      <div class="campo">
+        <label>Método de Pago</label>
+        <select [(ngModel)]="form.metodo_pago_adelanto" name="metodo_pago_adelanto">
+          <option value="efectivo">Efectivo</option>
+          <option value="yape">Yape</option>
+          <option value="plin">Plin</option>
+          <option value="transferencia">Transferencia</option>
+          <option value="tarjeta">Tarjeta</option>
+        </select>
+      </div>
+    </div>
+  </fieldset>
+
+  <div *ngIf="error()" class="error-box">{{ error() }}</div>
+
+  <div class="acciones-form">
+    <button type="submit" class="btn-registrar" [disabled]="guardando()">
+      {{ guardando() ? 'Registrando orden...' : 'Registrar Orden de Servicio' }}
+    </button>
+  </div>
+</form>
+
+<!-- Modal de QR / Ticket Térmico -->
+<div class="modal-backdrop" *ngIf="ordenCreada() as data">
+  <div class="modal-qr ticket-imprimible">
+
+    <!-- Cabecera solo visible al imprimir (formato ticketera) -->
+    <div class="solo-impresion ticket-header">
+      <h2>{{ data.orden.talleres?.nombre_comercial || 'SERVICIO TÉCNICO' }}</h2>
+      <p *ngIf="data.orden.talleres?.ruc">RUC: {{ data.orden.talleres.ruc }}</p>
+      <p *ngIf="data.orden.talleres?.direccion">{{ data.orden.talleres.direccion }}</p>
+      <p *ngIf="data.orden.talleres?.telefono">Tel: {{ data.orden.talleres.telefono }}</p>
+      <div class="linea-punteada"></div>
+      <p class="ticket-titulo">COMPROBANTE DE RECEPCIÓN</p>
+      <p class="ticket-codigo">{{ data.qr.codigo_tracking }}</p>
+      <p class="ticket-fecha">{{ (data.orden.fecha_ingreso || '') | date:'dd/MM/yyyy HH:mm' }}</p>
+      <div class="linea-punteada"></div>
+    </div>
+
+    <!-- Cabecera solo visible en pantalla -->
+    <div class="qr-header no-print">
+      <span class="badge-ok">✓ Orden Registrada</span>
+      <h3>{{ data.qr.codigo_tracking }}</h3>
+      <p>{{ data.orden.modelo }} — {{ data.nombreCliente }}</p>
+    </div>
+
+    <!-- Datos del cliente y equipo -->
+    <div class="ticket-bloque">
+      <div class="fila">
+        <span>Cliente:</span>
+        <strong>{{ data.nombreCliente }}</strong>
+      </div>
+      <div class="fila" *ngIf="data.telefonoCliente">
+        <span>Teléfono:</span>
+        <span>{{ data.telefonoCliente }}</span>
+      </div>
+      <div class="fila">
+        <span>Equipo:</span>
+        <strong>{{ data.orden.modelo }} {{ data.orden.color ? '(' + data.orden.color + ')' : '' }}</strong>
+      </div>
+      <div class="fila" *ngIf="data.orden.serie_imei">
+        <span>IMEI / Serie:</span>
+        <span>{{ data.orden.serie_imei }}</span>
+      </div>
+      <div class="fila-columna">
+        <span>Falla reportada:</span>
+        <strong>{{ data.orden.falla_reportada }}</strong>
+      </div>
+      <div class="fila-columna" *ngIf="data.orden.accesorios_dejados">
+        <span>Observaciones / Accesorios:</span>
+        <span>{{ data.orden.accesorios_dejados }}</span>
+      </div>
+    </div>
+
+    <div class="linea-punteada solo-impresion"></div>
+
+    <!-- Desglose económico -->
+    <div class="ticket-montos">
+      <div class="fila">
+        <span>Costo Estimado:</span>
+        <span>S/ {{ data.orden.costo_total | number:'1.2-2' }}</span>
+      </div>
+      <div class="fila">
+        <span>A cuenta / Adelanto:</span>
+        <span>S/ {{ data.orden.total_pagado | number:'1.2-2' }}</span>
+      </div>
+      <div class="fila fila-saldo">
+        <span>SALDO PENDIENTE:</span>
+        <strong>S/ {{ (data.orden.costo_total - data.orden.total_pagado) | number:'1.2-2' }}</strong>
+      </div>
+    </div>
+
+    <div class="linea-punteada solo-impresion"></div>
+
+    <!-- Código QR de seguimiento -->
+    <div class="qr-imagen-box">
+      <img [src]="data.qr.imagen_base64" alt="Código QR de seguimiento" />
+      <small>Escanea el QR para ver el estado de tu equipo en tiempo real</small>
+      <p class="url-link no-print">{{ data.qr.url_consulta }}</p>
+    </div>
+
+    <!-- Condiciones y firma (solo visible al imprimir) -->
+    <div class="solo-impresion ticket-footer">
+      <div class="linea-punteada"></div>
+      <p class="condiciones">
+        • Para recoger el equipo es indispensable presentar este ticket o su DNI.<br />
+        • El taller no se responsabiliza por pérdida de datos; realice su respaldo.<br />
+        • Pasados 30 días de notificado como "Listo", no habrá lugar a reclamo.
+      </p>
+      <div class="firma-box">
+        <div class="linea-firma"></div>
+        <span>Firma de Conformidad del Cliente</span>
+      </div>
+      <p class="gracias">¡Gracias por su preferencia!</p>
+    </div>
+
+    <!-- Botones de acción (solo en pantalla) -->
+    <div class="qr-acciones no-print">
+      <button type="button" class="btn-wsp" (click)="enviarPorWhatsApp()">
+        💬 Enviar por WhatsApp
+      </button>
+      <button type="button" class="btn-print" (click)="imprimirTicketQr()">
+        🖨️ Imprimir Ticket
+      </button>
+      <button type="button" class="btn-cerrar-qr" (click)="cerrarModalQr()">
+        Nueva Recepción
+      </button>
+    </div>
+
+  </div>
+</div>

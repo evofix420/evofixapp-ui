@@ -1,0 +1,90 @@
+<div class="landing-page">
+  <!-- Barra Superior -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="brand">
+        <span class="brand-icon">⚡</span>
+        <span class="brand-name">EvoFix <small>Gestión & Taller</small></span>
+      </div>
+
+      <div class="nav-actions">
+        <a routerLink="/login" class="btn-login-nav">Iniciar Sesión →</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Principal + Buscador Público -->
+  <header class="hero">
+    <div class="hero-content">
+      <span class="hero-badge">Servicio Técnico Especializado & Punto de Venta</span>
+      <h1>Consulta el estado de tu equipo o verifica tu comprobante al instante</h1>
+      <p class="hero-sub">
+        Transparencia total en cada reparación: revisa el diagnóstico técnico, fotografías del proceso
+        y valida tus tickets electrónicos sin necesidad de crear una cuenta.
+      </p>
+
+      <!-- Caja de Consulta Directa -->
+      <div class="search-box-card">
+        <label for="codigoInput">Rastreo de Orden o Comprobante QR</label>
+        <div class="search-row">
+          <input
+            id="codigoInput"
+            type="text"
+            [ngModel]="codigoConsulta()"
+            (ngModelChange)="codigoConsulta.set($event)"
+            (keyup.enter)="buscarConsulta()"
+            placeholder="Ej: TRK-84920 o NV01-00000004"
+          />
+          <button type="button" (click)="buscarConsulta()">
+            🔍 Consultar
+          </button>
+        </div>
+        <p class="search-error" *ngIf="errorBusqueda()">{{ errorBusqueda() }}</p>
+      </div>
+
+      <div class="hero-cta-row">
+        <a routerLink="/login" class="btn-primary-hero">Ingresar al Panel del Taller</a>
+        <a href="#servicios" class="btn-secondary-hero">Conocer el Sistema</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Características Principales -->
+  <section id="servicios" class="features-section">
+    <div class="section-head">
+      <h2>Todo el control de tu taller en un solo lugar</h2>
+      <p>Diseñado para atención rápida en mostrador, técnicos y clientes.</p>
+    </div>
+
+    <div class="features-grid">
+      <article class="feature-card">
+        <div class="f-icon blue">📱</div>
+        <h3>Recepción con Evidencia</h3>
+        <p>Registro de patrón de desbloqueo, accesorios, estado físico y fotografías de ingreso desde el celular.</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="f-icon green">🧾</div>
+        <h3>POS y Comprobantes QR</h3>
+        <p>Emisión de Notas de Venta, Boletas y Facturas con cálculo automático de vuelto y validación QR.</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="f-icon amber">📦</div>
+        <h3>Inventario de Repuestos</h3>
+        <p>Control de stock por categoría y marca con descuento automático al vender o entregar reparaciones.</p>
+      </article>
+
+      <article class="feature-card">
+        <div class="f-icon purple">🔔</div>
+        <h3>Seguimiento en Vivo</h3>
+        <p>Tus clientes escanean su ticket y ven el avance real de su equipo con contacto directo a WhatsApp.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="landing-footer">
+    <p>© 2026 Sistema de Gestión de Servicio Técnico · Todos los derechos reservados</p>
+  </footer>
+</div>

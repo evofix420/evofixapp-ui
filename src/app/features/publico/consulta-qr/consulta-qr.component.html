@@ -1,0 +1,307 @@
+<div class="public-wrapper">
+  <!-- Estado de carga -->
+  <div *ngIf="cargando()" class="state-card">
+    <div class="spinner"></div>
+    <p>Consultando información...</p>
+  </div>
+
+  <!-- Estado de error -->
+  <div *ngIf="error()" class="state-card error-card">
+    <div class="error-icon">⚠️</div>
+    <h3>Registro no encontrado</h3>
+    <p>{{ error() }}</p>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VISTA 1: SEGUIMIENTO DE ORDEN DE SERVICIO                 -->
+  <!-- ========================================================= -->
+  <div *ngIf="orden() as ord" class="tracking-card">
+    <!-- Encabezado del Taller -->
+    <header class="taller-header">
+      <div class="taller-brand">
+        <img
+          *ngIf="ord.talleres?.logo_url"
+          [src]="ord.talleres.logo_url"
+          alt="Logo taller"
+          class="taller-logo"
+        />
+        <div>
+          <h1>{{ ord.talleres?.nombre_comercial || 'Servicio Técnico' }}</h1>
+          <p class="taller-sub" *ngIf="ord.talleres?.direccion">
+            📍 {{ ord.talleres.direccion }}
+          </p>
+        </div>
+      </div>
+
+      <span class="status-badge" [ngClass]="'st-' + ord.estado">
+        {{ ord.estado.replace('_', ' ') | uppercase }}
+      </span>
+    </header>
+
+    <!-- Barra de progreso visual -->
+    <div class="stepper" *ngIf="ord.estado !== 'cancelado' && ord.estado !== 'no_reparado'">
+      <div class="step active">
+        <span class="dot">1</span>
+        <small>Recibido</small>
+      </div>
+      <div
+        class="step"
+        [class.active]="['en_diagnostico', 'esperando_repuesto', 'en_reparacion', 'listo', 'entregado'].includes(ord.estado)"
+      >
+        <span class="dot">2</span>
+        <small>Revisión</small>
+      </div>
+      <div
+        class="step"
+        [class.active]="['en_reparacion', 'listo', 'entregado'].includes(ord.estado)"
+      >
+        <span class="dot">3</span>
+        <small>Reparación</small>
+      </div>
+      <div
+        class="step"
+        [class.active]="['listo', 'entregado'].includes(ord.estado)"
+      >
+        <span class="dot">✓</span>
+        <small>{{ ord.estado === 'entregado' ? 'Entregado' : 'Listo' }}</small>
+      </div>
+    </div>
+
+    <!-- Datos de la Orden y Equipo -->
+    <section class="section-box">
+      <div class="orden-top-row">
+        <span class="tracking-code">{{ ord.codigo_tracking }}</span>
+        <span class="fecha-ingreso" *ngIf="ord.fecha_ingreso">
+          Ingreso: {{ ord.fecha_ingreso | date:'dd/MM/yyyy HH:mm' }}
+        </span>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Cliente</span>
+          <strong>{{ obtenerNombreCliente(ord) }}</strong>
+        </div>
+
+        <div class="info-item">
+          <span class="label">Equipo</span>
+          <strong>
+            {{ ord.marcas?.nombre }} {{ ord.modelo }}
+            <span *ngIf="ord.color" class="text-muted">({{ ord.color }})</span>
+          </strong>
+        </div>
+
+        <div class="info-item full">
+          <span class="label">Falla reportada</span>
+          <p>{{ ord.falla_reportada }}</p>
+        </div>
+
+        <div class="info-item full" *ngIf="ord.accesorios_dejados">
+          <span class="label">Observaciones / Accesorios</span>
+          <p>{{ ord.accesorios_dejados }}</p>
+        </div>
+
+        <div class="info-item full diagnostico-box" *ngIf="ord.diagnostico_tecnico">
+          <span class="label">Diagnóstico Técnico</span>
+          <p>{{ ord.diagnostico_tecnico }}</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Resumen de Pagos -->
+    <section class="pagos-grid">
+      <div class="pago-card">
+        <span class="pago-label">Costo Total</span>
+        <strong class="pago-monto">S/ {{ ord.costo_total | number:'1.2-2' }}</strong>
+      </div>
+      <div class="pago-card">
+        <span class="pago-label">Pagado</span>
+        <strong class="pago-monto pagado">S/ {{ ord.total_pagado | number:'1.2-2' }}</strong>
+      </div>
+      <div class="pago-card" [class.saldo-cero]="ord.saldo_pendiente <= 0">
+        <span class="pago-label">Saldo Pendiente</span>
+        <strong class="pago-monto saldo">S/ {{ ord.saldo_pendiente | number:'1.2-2' }}</strong>
+      </div>
+    </section>
+
+    <!-- Historial de Servicio -->
+    <section class="section-box" *ngIf="ord.orden_historial?.length > 0">
+      <h3 class="section-title">Historial de Servicio</h3>
+      <ul class="timeline">
+        <li *ngFor="let h of ord.orden_historial">
+          <span class="timeline-dot"></span>
+          <div class="timeline-content">
+            <div class="timeline-head">
+              <strong>{{ h.estado_nuevo.replace('_', ' ') | uppercase }}</strong>
+              <span class="timeline-date">{{ h.creado_en | date:'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+            <p *ngIf="h.comentario_cliente">{{ h.comentario_cliente }}</p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Evidencia Fotográfica -->
+    <section class="section-box" *ngIf="ord.orden_evidencias?.length > 0">
+      <h3 class="section-title">Evidencia Fotográfica</h3>
+      <div class="galeria">
+        <a
+          *ngFor="let foto of ord.orden_evidencias"
+          [href]="foto.foto_url"
+          target="_blank"
+          rel="noopener"
+          class="foto-card"
+        >
+          <img [src]="foto.foto_url" alt="Evidencia del equipo" loading="lazy" />
+          <span class="foto-tag">{{ foto.etapa | uppercase }}</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Pie de página con contacto directo por WhatsApp -->
+    <footer class="taller-footer" *ngIf="ord.talleres?.telefono">
+      <a
+        class="btn-whatsapp"
+        [href]="'https://wa.me/51' + ord.talleres.telefono + '?text=Hola,%20consulto%20por%20mi%20orden%20' + ord.codigo_tracking"
+        target="_blank"
+        rel="noopener"
+      >
+        💬 Consultar por WhatsApp al taller
+      </a>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VISTA 2: COMPROBANTE DE VENTA / TICKET VERIFICADO         -->
+  <!-- ========================================================= -->
+  <div *ngIf="ticket() as tck" class="tracking-card">
+    <!-- Encabezado del Taller Emisor -->
+    <header class="taller-header">
+      <div class="taller-brand">
+        <img
+          *ngIf="tck.emisor?.logo_url"
+          [src]="tck.emisor.logo_url"
+          alt="Logo taller"
+          class="taller-logo"
+        />
+        <div>
+          <h1>{{ (tck.emisor?.nombre_comercial || tck.emisor?.razon_social || 'Servicio Técnico') | uppercase }}</h1>
+          <p class="taller-sub" *ngIf="tck.emisor?.ruc">RUC: {{ tck.emisor.ruc }}</p>
+          <p class="taller-sub" *ngIf="tck.emisor?.direccion">📍 {{ tck.emisor.direccion }}</p>
+        </div>
+      </div>
+
+      <span class="status-badge badge-verificado">
+        ✓ VERIFICADO
+      </span>
+    </header>
+
+    <!-- Identificación del Comprobante y Cliente -->
+    <section class="section-box">
+      <div class="orden-top-row">
+        <span class="tracking-code">{{ nombreComprobante(tck.tipo_comprobante) }} · {{ tck.numero_documento }}</span>
+        <span class="fecha-ingreso" *ngIf="tck.fecha_emision">
+          {{ tck.fecha_emision | date:'dd/MM/yyyy HH:mm' }}
+        </span>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Cliente</span>
+          <strong>{{ tck.cliente?.nombre_mostrar || 'CLIENTES VARIOS' }}</strong>
+        </div>
+
+        <div class="info-item">
+          <span class="label">{{ tck.cliente?.tipo_doc_codigo === '6' ? 'RUC' : 'DNI / Doc.' }}</span>
+          <strong>{{ tck.cliente?.numero_documento || '00000000' }}</strong>
+        </div>
+
+        <div class="info-item" *ngIf="tck.pago">
+          <span class="label">Método de Pago</span>
+          <strong>
+            {{ tck.pago.metodo_pago | uppercase }}
+            <span *ngIf="tck.pago.numero_operacion" class="text-muted">({{ tck.pago.numero_operacion }})</span>
+          </strong>
+        </div>
+
+        <div class="info-item" *ngIf="tck.orden_tracking">
+          <span class="label">Orden de Servicio</span>
+          <strong>{{ tck.orden_tracking }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Detalle de Ítems -->
+    <section class="section-box">
+      <h3 class="section-title">Detalle del Comprobante</h3>
+      <table class="tabla-ticket-publico">
+        <thead>
+          <tr>
+            <th class="col-cant">Cant.</th>
+            <th>Descripción</th>
+            <th class="der">P.U.</th>
+            <th class="der">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of tck.items">
+            <td class="col-cant">{{ item.cantidad }}</td>
+            <td>{{ item.descripcion }}</td>
+            <td class="der">S/ {{ item.precio_unitario | number:'1.2-2' }}</td>
+            <td class="der"><strong>S/ {{ item.subtotal | number:'1.2-2' }}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Totales -->
+      <div class="resumen-totales-pub">
+        <div class="fila-tot" *ngIf="tck.descuento > 0">
+          <span>Subtotal:</span>
+          <span>S/ {{ (tck.total + tck.descuento) | number:'1.2-2' }}</span>
+        </div>
+        <div class="fila-tot" *ngIf="tck.tipo_comprobante !== '00'">
+          <span>Op. Gravada:</span>
+          <span>S/ {{ tck.op_gravada | number:'1.2-2' }}</span>
+        </div>
+        <div class="fila-tot" *ngIf="tck.tipo_comprobante !== '00'">
+          <span>IGV (18%):</span>
+          <span>S/ {{ tck.igv | number:'1.2-2' }}</span>
+        </div>
+        <div class="fila-tot descuento-row" *ngIf="tck.descuento > 0">
+          <span>Descuento:</span>
+          <span>- S/ {{ tck.descuento | number:'1.2-2' }}</span>
+        </div>
+        <div class="fila-tot total-destacado">
+          <span>TOTAL PAGADO</span>
+          <strong>S/ {{ tck.total | number:'1.2-2' }}</strong>
+        </div>
+        <div class="letras-box" *ngIf="tck.total_letras">
+          {{ tck.total_letras }}
+        </div>
+      </div>
+    </section>
+
+    <!-- QR y Validación Digital -->
+    <section class="section-box hash-qr-box" *ngIf="tck.qr_texto || tck.qr_base64">
+      <img *ngIf="tck.qr_base64" [src]="tck.qr_base64" alt="QR de verificación" class="qr-img-pub" />
+      <span class="label-validacion">Representación impresa verificada</span>
+      <code class="hash-code" *ngIf="tck.qr_texto">{{ tck.qr_texto }}</code>
+    </section>
+
+    <!-- Acciones: Imprimir / Guardar PDF y WhatsApp -->
+    <footer class="taller-footer footer-acciones-pub">
+      <button type="button" class="btn-imprimir-pub" (click)="imprimirComprobante()">
+        🖨️ Imprimir / Guardar PDF
+      </button>
+
+      <a
+        *ngIf="tck.emisor?.telefono"
+        class="btn-whatsapp"
+        [href]="'https://wa.me/51' + tck.emisor.telefono + '?text=Hola,%20consulto%20por%20mi%20comprobante%20' + tck.numero_documento"
+        target="_blank"
+        rel="noopener"
+      >
+        💬 Consultar por WhatsApp
+      </a>
+    </footer>
+  </div>
+</div>

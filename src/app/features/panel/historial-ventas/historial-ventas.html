@@ -1,0 +1,366 @@
+<div class="caja-page">
+  <!-- Cabecera y Acciones Rápidas -->
+  <div class="caja-header">
+    <div>
+      <h2>💰 Historial de Ventas y Cierre de Caja</h2>
+      <p>Consulta comprobantes emitidos, cuadra el efectivo de gaveta y reimprime tickets en 80 mm.</p>
+    </div>
+
+    <div class="header-btns">
+      <button type="button" class="btn-quick" (click)="seleccionarHoy()">Hoy</button>
+      <button type="button" class="btn-quick" (click)="seleccionarAyer()">Ayer</button>
+      <button
+        type="button"
+        class="btn-cierre"
+        [disabled]="!datos()"
+        (click)="mostrarCierreModal.set(true)"
+      >
+        🖨️ Imprimir Cierre de Caja
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra de Filtros -->
+  <div class="filtros-card">
+    <div class="filtro-item">
+      <label>Desde</label>
+      <input
+        type="date"
+        [ngModel]="fechaInicio()"
+        (ngModelChange)="fechaInicio.set($event); cargarCajaInicialGuardada(); buscar()"
+      />
+    </div>
+
+    <div class="filtro-item">
+      <label>Hasta</label>
+      <input
+        type="date"
+        [ngModel]="fechaFin()"
+        (ngModelChange)="fechaFin.set($event); buscar()"
+      />
+    </div>
+
+    <div class="filtro-item">
+      <label>Comprobante</label>
+      <select [ngModel]="tipoComprobante()" (ngModelChange)="tipoComprobante.set($event); buscar()">
+        <option value="">Todos</option>
+        <option value="00">Nota de Venta (00)</option>
+        <option value="03">Boleta (03)</option>
+        <option value="01">Factura (01)</option>
+      </select>
+    </div>
+
+    <div class="filtro-item">
+      <label>Método de Pago</label>
+      <select [ngModel]="metodoPago()" (ngModelChange)="metodoPago.set($event); buscar()">
+        <option value="">Todos</option>
+        <option value="efectivo">Efectivo</option>
+        <option value="yape">Yape</option>
+        <option value="plin">Plin</option>
+        <option value="transferencia">Transferencia</option>
+        <option value="tarjeta">Tarjeta</option>
+      </select>
+    </div>
+
+    <div class="filtro-item filtro-busqueda">
+      <label>Buscar ticket, cliente o DNI/RUC</label>
+      <div class="search-inline">
+        <input
+          type="text"
+          [ngModel]="busqueda()"
+          (ngModelChange)="busqueda.set($event)"
+          (keyup.enter)="buscar()"
+          placeholder="Ej: NV01-00000004 o Juan..."
+        />
+        <button type="button" class="btn-buscar" (click)="buscar()">🔍</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resumen de Arqueo de Caja -->
+  <ng-container *ngIf="datos()?.resumen_caja as r">
+    <div class="arqueo-grid">
+      <div class="arqueo-card total-dia">
+        <span class="lbl">Total Vendido en el Periodo</span>
+        <strong class="val">S/ {{ r.total_general | number:'1.2-2' }}</strong>
+        <small>{{ r.cantidad_ventas }} comprobante(s) emitido(s)</small>
+      </div>
+
+      <div class="arqueo-card efectivo-box">
+        <span class="lbl">💵 Ventas en Efectivo</span>
+        <strong class="val">S/ {{ r.total_efectivo | number:'1.2-2' }}</strong>
+        <div class="caja-base-row">
+          <label>Base / Sencillo S/:</label>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            [ngModel]="cajaInicial()"
+            (ngModelChange)="actualizarCajaInicial($event)"
+          />
+        </div>
+        <small class="gaveta-total">
+          Efectivo en gaveta: <strong>S/ {{ efectivoEsperadoEnCaja() | number:'1.2-2' }}</strong>
+        </small>
+      </div>
+
+      <div class="arqueo-card digital-box">
+        <span class="lbl">📱 Cobros Digitales / Banco</span>
+        <strong class="val">S/ {{ r.total_digital | number:'1.2-2' }}</strong>
+        <div class="desglose-pills">
+          <span>Yape: S/ {{ r.por_metodo.yape | number:'1.2-2' }}</span>
+          <span>Plin: S/ {{ r.por_metodo.plin | number:'1.2-2' }}</span>
+          <span>Transf: S/ {{ r.por_metodo.transferencia | number:'1.2-2' }}</span>
+          <span *ngIf="r.por_metodo.tarjeta > 0">Tarj: S/ {{ r.por_metodo.tarjeta | number:'1.2-2' }}</span>
+        </div>
+      </div>
+
+      <div class="arqueo-card docs-box">
+        <span class="lbl">🧾 Desglose por Serie SUNAT</span>
+        <div class="docs-mini-list">
+          <div>
+            <span>Notas Venta ({{ r.por_tipo.nota_venta.cantidad }})</span>
+            <strong>S/ {{ r.por_tipo.nota_venta.total | number:'1.2-2' }}</strong>
+          </div>
+          <div>
+            <span>Boletas ({{ r.por_tipo.boleta.cantidad }})</span>
+            <strong>S/ {{ r.por_tipo.boleta.total | number:'1.2-2' }}</strong>
+          </div>
+          <div>
+            <span>Facturas ({{ r.por_tipo.factura.cantidad }})</span>
+            <strong>S/ {{ r.por_tipo.factura.total | number:'1.2-2' }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- Listado de Comprobantes -->
+  <div class="tabla-card">
+    <div *ngIf="cargando()" class="estado-vacio">Cargando historial de ventas...</div>
+
+    <div *ngIf="!cargando() && (!datos()?.ventas || datos().ventas.length === 0)" class="estado-vacio">
+      No se encontraron comprobantes con los filtros seleccionados.
+    </div>
+
+    <div class="tabla-responsive" *ngIf="!cargando() && datos()?.ventas?.length > 0">
+      <table class="tabla-ventas">
+        <thead>
+          <tr>
+            <th>Fecha / Hora</th>
+            <th>Comprobante</th>
+            <th>Cliente</th>
+            <th>Detalle</th>
+            <th>Pago</th>
+            <th class="der">Total</th>
+            <th class="der">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let v of datos().ventas">
+            <td class="nowrap">
+              <strong>{{ v.fecha_emision | date:'dd/MM/yyyy':'America/Lima' }}</strong>
+              <small class="sub-txt">{{ v.fecha_emision | date:'hh:mm a':'America/Lima' }}</small>
+            </td>
+            <td class="nowrap">
+              <span class="doc-badge" [ngClass]="'doc-' + v.tipo_comprobante">
+                {{ nombreTipo(v.tipo_comprobante) }}
+              </span>
+              <div class="doc-num">{{ v.numero_documento }}</div>
+              <small class="trk-tag" *ngIf="v.orden_tracking">Orden: {{ v.orden_tracking }}</small>
+            </td>
+            <td>
+              <strong>{{ v.cliente_nombre }}</strong>
+              <small class="sub-txt">{{ v.cliente_doc }}</small>
+            </td>
+            <td class="col-detalle" [title]="v.items_resumen">
+              {{ v.items_resumen || 'Venta general' }}
+            </td>
+            <td class="nowrap">
+              <span class="pago-pill" [ngClass]="'p-' + v.metodo_pago">
+                {{ v.metodo_pago | uppercase }}
+              </span>
+              <small class="sub-txt" *ngIf="v.numero_operacion">Op: {{ v.numero_operacion }}</small>
+            </td>
+            <td class="der nowrap">
+              <strong class="total-cell">S/ {{ v.total | number:'1.2-2' }}</strong>
+            </td>
+            <td class="der nowrap">
+              <div class="acciones-cell">
+                <button
+                  type="button"
+                  class="btn-acc btn-print"
+                  (click)="verTicket(v.id)"
+                  [disabled]="cargandoTicket()"
+                  title="Ver o reimprimir ticket 80mm"
+                >
+                  🧾 Ticket
+                </button>
+                <button
+                  type="button"
+                  class="btn-acc btn-wa"
+                  (click)="compartirWhatsApp(v)"
+                  title="Enviar comprobante por WhatsApp"
+                >
+                  📲 WA
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- MODAL 1: Vista Previa y Reimpresión de Ticket 80mm -->
+  <div class="modal-backdrop" *ngIf="ticketModal() as t" (click)="ticketModal.set(null)">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Reimpresión {{ t.numero_documento }}</h3>
+        <button type="button" class="btn-close" (click)="ticketModal.set(null)">✕</button>
+      </div>
+
+      <div id="areaTicket80mm" class="ticket-80mm-preview">
+        <div class="t-center">
+          <div class="t-bold">{{ t.emisor?.nombre_comercial }}</div>
+          <div *ngIf="t.emisor?.ruc">RUC: {{ t.emisor.ruc }}</div>
+          <div *ngIf="t.emisor?.direccion">{{ t.emisor.direccion }}</div>
+          <div *ngIf="t.emisor?.telefono">Tel: {{ t.emisor.telefono }}</div>
+        </div>
+
+        <div class="t-line"></div>
+        <div class="t-center t-bold">
+          {{ t.tipo_comprobante === '01' ? 'FACTURA ELECTRÓNICA' : (t.tipo_comprobante === '03' ? 'BOLETA DE VENTA' : 'NOTA DE VENTA') }}
+          <br />{{ t.numero_documento }}
+        </div>
+        <div class="t-line"></div>
+
+        <div>Fecha: {{ t.fecha_emision | date:'dd/MM/yyyy hh:mm a':'America/Lima' }}</div>
+        <div>Cliente: {{ t.cliente?.nombre_mostrar }}</div>
+        <div>Doc: {{ t.cliente?.numero_documento }}</div>
+        <div *ngIf="t.orden_tracking">Orden Servicio: {{ t.orden_tracking }}</div>
+
+        <div class="t-line"></div>
+        <table>
+          <thead>
+            <tr>
+              <th>Cant</th>
+              <th>Descripción</th>
+              <th class="t-right">Imp.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let it of t.items">
+              <td>{{ it.cantidad }}</td>
+              <td>{{ it.descripcion }}</td>
+              <td class="t-right">{{ it.subtotal | number:'1.2-2' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="t-line"></div>
+
+        <div class="t-row" *ngIf="t.descuento > 0">
+          <span>Descuento:</span>
+          <span>- S/ {{ t.descuento | number:'1.2-2' }}</span>
+        </div>
+        <div class="t-row" *ngIf="t.tipo_comprobante !== '00'">
+          <span>Op. Gravada:</span>
+          <span>S/ {{ t.op_gravada | number:'1.2-2' }}</span>
+        </div>
+        <div class="t-row" *ngIf="t.tipo_comprobante !== '00'">
+          <span>IGV (18%):</span>
+          <span>S/ {{ t.igv | number:'1.2-2' }}</span>
+        </div>
+        <div class="t-row t-bold">
+          <span>TOTAL A PAGAR:</span>
+          <span>S/ {{ t.total | number:'1.2-2' }}</span>
+        </div>
+        <div style="font-size: 10px; margin-top: 3px;">SON: {{ t.total_letras }}</div>
+        <div *ngIf="t.pago" style="margin-top: 4px;">
+          Pago: {{ t.pago.metodo_pago | uppercase }}
+          <span *ngIf="t.pago.numero_operacion">(Op: {{ t.pago.numero_operacion }})</span>
+        </div>
+
+        <div class="t-center" *ngIf="t.qr_base64">
+          <img [src]="t.qr_base64" alt="QR Comprobante" />
+          <div style="font-size: 10px;">Consulta tu comprobante escaneando el QR</div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-cierre" (click)="imprimirElemento('areaTicket80mm')">
+          🖨️ Imprimir Ticket (80mm)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Ticket de Cierre de Caja Diario (Z) -->
+  <div class="modal-backdrop" *ngIf="mostrarCierreModal() && datos() as d" (click)="mostrarCierreModal.set(false)">
+    <div class="modal-box" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Reporte de Cierre de Caja</h3>
+        <button type="button" class="btn-close" (click)="mostrarCierreModal.set(false)">✕</button>
+      </div>
+
+      <div id="areaCierreCaja80mm" class="ticket-80mm-preview">
+        <div class="t-center">
+          <div class="t-bold">{{ d.taller?.nombre_comercial || 'CIERRE DE CAJA' }}</div>
+          <div *ngIf="d.taller?.ruc">RUC: {{ d.taller.ruc }}</div>
+          <div class="t-bold" style="margin-top: 4px;">REPORTE DE CIERRE DE CAJA</div>
+          <div>
+            Periodo: {{ d.rango.fecha_inicio }}
+            <span *ngIf="d.rango.fecha_fin !== d.rango.fecha_inicio"> al {{ d.rango.fecha_fin }}</span>
+          </div>
+        </div>
+
+        <div class="t-line"></div>
+        <div class="t-bold">1. RESUMEN POR MÉTODO DE PAGO</div>
+        <div class="t-row"><span>Efectivo ventas:</span><span>S/ {{ d.resumen_caja.por_metodo.efectivo | number:'1.2-2' }}</span></div>
+        <div class="t-row"><span>Yape:</span><span>S/ {{ d.resumen_caja.por_metodo.yape | number:'1.2-2' }}</span></div>
+        <div class="t-row"><span>Plin:</span><span>S/ {{ d.resumen_caja.por_metodo.plin | number:'1.2-2' }}</span></div>
+        <div class="t-row"><span>Transferencia:</span><span>S/ {{ d.resumen_caja.por_metodo.transferencia | number:'1.2-2' }}</span></div>
+        <div class="t-row"><span>Tarjeta:</span><span>S/ {{ d.resumen_caja.por_metodo.tarjeta | number:'1.2-2' }}</span></div>
+        <div class="t-line"></div>
+        <div class="t-row t-bold">
+          <span>TOTAL VENDIDO ({{ d.resumen_caja.cantidad_ventas }}):</span>
+          <span>S/ {{ d.resumen_caja.total_general | number:'1.2-2' }}</span>
+        </div>
+
+        <div class="t-line"></div>
+        <div class="t-bold">2. CUADRE DE GAVETA (EFECTIVO)</div>
+        <div class="t-row"><span>(+) Fondo inicial:</span><span>S/ {{ cajaInicial() | number:'1.2-2' }}</span></div>
+        <div class="t-row"><span>(+) Cobros efectivo:</span><span>S/ {{ d.resumen_caja.total_efectivo | number:'1.2-2' }}</span></div>
+        <div class="t-row t-bold">
+          <span>(=) EFECTIVO EN CAJA:</span>
+          <span>S/ {{ efectivoEsperadoEnCaja() | number:'1.2-2' }}</span>
+        </div>
+
+        <div class="t-line"></div>
+        <div class="t-bold">3. COMPROBANTES EMITIDOS</div>
+        <div class="t-row">
+          <span>Notas Venta ({{ d.resumen_caja.por_tipo.nota_venta.cantidad }}):</span>
+          <span>S/ {{ d.resumen_caja.por_tipo.nota_venta.total | number:'1.2-2' }}</span>
+        </div>
+        <div class="t-row">
+          <span>Boletas ({{ d.resumen_caja.por_tipo.boleta.cantidad }}):</span>
+          <span>S/ {{ d.resumen_caja.por_tipo.boleta.total | number:'1.2-2' }}</span>
+        </div>
+        <div class="t-row">
+          <span>Facturas ({{ d.resumen_caja.por_tipo.factura.cantidad }}):</span>
+          <span>S/ {{ d.resumen_caja.por_tipo.factura.total | number:'1.2-2' }}</span>
+        </div>
+        <div class="t-line"></div>
+        <div class="t-center" style="font-size: 10px;">
+          Emitido el {{ (obtenerFechaHoyPeru()) }}
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-cierre" (click)="imprimirElemento('areaCierreCaja80mm')">
+          🖨️ Imprimir Reporte Cierre (80mm)
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

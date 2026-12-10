@@ -1,0 +1,28 @@
+<div class="escaner-wrapper">
+  <div class="escaner-header">
+    <button type="button" class="btn-toggle" (click)="alternarEscaner()">
+      {{ activo() ? '✖ Cerrar Escáner' : '📷 Escanear QR / Código de Barras' }}
+    </button>
+
+    <select *ngIf="activo() && camaras().length > 1" (change)="seleccionarCamara($event)" class="select-cam">
+      <option *ngFor="let cam of camaras()" [value]="cam.deviceId">
+        {{ cam.label || 'Cámara' }}
+      </option>
+    </select>
+  </div>
+
+  <div class="visor-scanner" *ngIf="activo()">
+    <zxing-scanner
+      [device]="camaraSeleccionada"
+      [formats]="formatosPermitidos"
+      (camerasFound)="onCamarasEncontradas($event)"
+      (scanSuccess)="onCodigoLeido($event)"
+      (permissionResponse)="onPermiso($event)"
+    ></zxing-scanner>
+    <div class="guia-laser"></div>
+  </div>
+
+  <div *ngIf="sinPermiso()" class="alerta-permiso">
+    Permiso de cámara denegado. Habilítalo en el navegador o escribe el código manualmente.
+  </div>
+</div>

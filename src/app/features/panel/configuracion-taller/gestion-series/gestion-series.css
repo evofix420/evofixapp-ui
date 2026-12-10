@@ -1,0 +1,259 @@
+.series-card {
+  width: 100%;
+  box-sizing: border-box;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 1.25rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  margin-top: 1.25rem;
+}
+
+.series-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.series-header h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #0f172a;
+}
+
+.sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.btn-init {
+  padding: 0.55rem 0.9rem;
+  background: #0f172a;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-init:hover {
+  background: #1e293b;
+}
+
+.alerta-ok {
+  background: #dcfce7;
+  color: #15803d;
+  padding: 0.55rem 0.8rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.alerta-err {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 0.55rem 0.8rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.nueva-serie-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+  background: #f8fafc;
+  padding: 0.85rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 1rem;
+}
+
+.campo-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.campo-form label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.campo-tipo {
+  flex: 1.5;
+  min-width: 195px;
+}
+
+.campo-serie {
+  width: 95px;
+}
+
+.campo-corr {
+  width: 165px;
+}
+
+.nueva-serie-form select,
+.nueva-serie-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 0.85rem;
+  background: #fff;
+}
+
+.inp-serie {
+  text-transform: uppercase;
+  font-weight: 700;
+  text-align: center;
+}
+
+.btn-agregar {
+  padding: 0.54rem 1rem;
+  background: #2563eb;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-agregar:hover {
+  background: #1d4ed8;
+}
+
+.tabla-wrap {
+  overflow-x: auto;
+}
+
+.tabla-series {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.tabla-series th {
+  text-align: left;
+  padding: 0.6rem 0.55rem;
+  border-bottom: 1.5px solid #e2e8f0;
+  color: #64748b;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tabla-series td {
+  padding: 0.65rem 0.55rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #0f172a;
+  vertical-align: middle;
+}
+
+.fila-inactiva {
+  opacity: 0.68;
+}
+
+.der {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tipo-pill {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.t-00 {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.t-03 {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.t-01 {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.corr-inline {
+  width: 74px;
+  padding: 0.32rem 0.45rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.preview-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #334155;
+  font-size: 0.83rem;
+  white-space: nowrap;
+}
+
+.badge-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.badge-estado.activa {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.btn-guardar-corr {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.38rem 0.7rem;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-guardar-corr:hover {
+  background: #e2e8f0;
+}
+
+.vacio-box {
+  text-align: center;
+  padding: 1.5rem;
+  color: #64748b;
+  font-size: 0.88rem;
+}

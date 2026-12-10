@@ -1,0 +1,374 @@
+<div class="pos-layout">
+  <!-- COLUMNA IZQUIERDA: CATÁLOGO, ESCÁNER Y SERVICIO RÁPIDO -->
+  <div class="pos-izquierda">
+    <div class="top-tools">
+      <app-escaner-codigo [cerrarAlLeer]="false" (codigoDetectado)="escanearYAgregar($event)"></app-escaner-codigo>
+      <div class="top-actions-right">
+        <button type="button" class="btn-verificar-qr" (click)="abrirVerificadorQR()">
+          🧾 Verificar / Reimprimir QR
+        </button>
+        <button type="button" class="btn-nuevo-prod" (click)="abrirModalNuevoProducto()">
+          + Nuevo Repuesto
+        </button>
+      </div>
+    </div>
+
+    <!-- Buscador por nombre, SKU o pistola láser -->
+    <div class="buscador-box">
+      <input
+        type="text"
+        [(ngModel)]="filtroProducto"
+        (input)="filtrarCatalogo()"
+        (keyup.enter)="procesarEnterBuscador()"
+        placeholder="🔍 Escanear código de barras o buscar por nombre / SKU..."
+      />
+    </div>
+
+    <!-- Filtro rápido por categorías -->
+    <div class="categorias-pills" *ngIf="categorias().length > 0">
+      <button
+        type="button"
+        class="pill-cat"
+        [class.activa]="categoriaFiltroId === null"
+        (click)="seleccionarCategoriaFiltro(null)"
+      >
+        Todos
+      </button>
+      <button
+        type="button"
+        class="pill-cat"
+        *ngFor="let cat of categorias()"
+        [class.activa]="categoriaFiltroId === cat.id"
+        (click)="seleccionarCategoriaFiltro(cat.id)"
+      >
+        {{ cat.nombre }}
+      </button>
+    </div>
+
+    <!-- Cuadrícula de productos rápidos -->
+    <div class="catalogo-grid">
+      <div
+        class="prod-card"
+        *ngFor="let prod of productosFiltrados()"
+        [class.sin-stock]="prod.stock <= 0"
+        (click)="agregarProductoAlCarrito(prod)"
+      >
+        <div class="prod-top-badges">
+          <span class="prod-stock" [class.bajo]="prod.stock <= prod.stock_minimo">
+            Stock: {{ prod.stock }}
+          </span>
+          <span class="prod-marca-tag" *ngIf="prod.marcas?.nombre">{{ prod.marcas.nombre }}</span>
+        </div>
+        <div class="prod-nombre">{{ prod.nombre }}</div>
+        <div class="prod-codigo">{{ prod.sku || prod.codigo_barras }}</div>
+        <div class="prod-precio">S/ {{ prod.precio_venta | number:'1.2-2' }}</div>
+      </div>
+
+      <div *ngIf="productosFiltrados().length === 0" class="catalogo-vacio">
+        No hay repuestos que coincidan con la búsqueda.
+      </div>
+    </div>
+
+    <!-- Agregar mano de obra / reparación manual -->
+    <div class="servicio-rapido">
+      <h4>+ Agregar Mano de Obra / Servicio Libre</h4>
+      <div class="servicio-inputs">
+        <input
+          type="text"
+          [(ngModel)]="servicioDesc"
+          (keyup.enter)="agregarServicioLibre()"
+          placeholder="Ej: Cambio de pin de carga / Flasheo"
+        />
+        <input
+          type="number"
+          step="0.01"
+          min="0"
+          [(ngModel)]="servicioPrecio"
+          (keyup.enter)="agregarServicioLibre()"
+          placeholder="S/ 0.00"
+          class="w-precio"
+        />
+        <button type="button" (click)="agregarServicioLibre()">Agregar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COLUMNA DERECHA: CARRITO Y COBRO -->
+  <div class="pos-derecha">
+    <div class="carrito-header">
+      <h3>Detalle de Venta</h3>
+      <button type="button" class="btn-limpiar" *ngIf="carrito().length > 0" (click)="limpiarCarrito()">
+        Vaciar
+      </button>
+    </div>
+
+    <div *ngIf="ordenVinculada" class="banner-orden">
+      Liquidando Orden <strong>{{ ordenVinculada.codigo_tracking }}</strong>
+      <div>Adelanto ya pagado: <strong>S/ {{ ordenVinculada.total_pagado | number:'1.2-2' }}</strong></div>
+    </div>
+
+    <div *ngIf="mensajeError()" class="alerta-error">{{ mensajeError() }}</div>
+
+    <!-- Lista de items -->
+    <div class="items-lista">
+      <div *ngIf="carrito().length === 0" class="carrito-vacio">
+        Escanea un código de barras o selecciona un producto del catálogo
+      </div>
+
+      <div class="item-fila" *ngFor="let item of carrito(); let i = index">
+        <div class="item-info">
+          <strong>{{ item.descripcion }}</strong>
+          <label class="pu-editable">
+            P.U: S/
+            <input
+              type="number"
+              step="0.50"
+              min="0"
+              [ngModel]="item.precio_unitario"
+              (ngModelChange)="actualizarPrecioItem(i, $event)"
+            />
+          </label>
+        </div>
+
+        <div class="item-controles">
+          <button type="button" (click)="cambiarCantidad(i, -1)">-</button>
+          <span>{{ item.cantidad }}</span>
+          <button type="button" (click)="cambiarCantidad(i, 1)">+</button>
+        </div>
+
+        <div class="item-subtotal">
+          S/ {{ (item.cantidad * item.precio_unitario) | number:'1.2-2' }}
+        </div>
+
+        <button type="button" class="btn-del" (click)="quitarItem(i)">×</button>
+      </div>
+    </div>
+
+    <!-- Sección de Cliente, Descuento y Pago -->
+    <div class="checkout-box" *ngIf="carrito().length > 0">
+      <div class="fila-form">
+        <select [(ngModel)]="tipoComprobante">
+          <option value="00">Nota de Venta / Ticket</option>
+          <option value="03">Boleta Electrónica</option>
+          <option value="01">Factura Electrónica</option>
+        </select>
+
+        <select [(ngModel)]="metodoPago">
+          <option value="efectivo">💵 Efectivo</option>
+          <option value="yape">📱 Yape</option>
+          <option value="plin">📲 Plin</option>
+          <option value="transferencia">🏦 Transferencia</option>
+          <option value="tarjeta">💳 Tarjeta</option>
+        </select>
+      </div>
+
+      <!-- Datos cliente opcionales (obligatorio si es Factura) -->
+      <div class="cliente-pos" *ngIf="!ordenVinculada">
+        <div class="fila-form">
+          <div class="doc-input-wrap">
+            <input
+              type="text"
+              [(ngModel)]="clienteDocNum"
+              (ngModelChange)="onClienteDocChange()"
+              maxlength="11"
+              [placeholder]="tipoComprobante === '01' ? 'RUC (11 dígitos) *' : 'DNI / RUC (Opcional)'"
+            />
+            <span class="badge-buscando" *ngIf="buscandoCliente()">Buscando...</span>
+          </div>
+          <input
+            type="text"
+            [(ngModel)]="clienteNombre"
+            [placeholder]="tipoComprobante === '01' ? 'Razón Social *' : 'Nombre del cliente'"
+          />
+        </div>
+      </div>
+
+      <div class="fila-form" *ngIf="metodoPago !== 'efectivo'">
+        <input type="text" [(ngModel)]="numeroOperacion" placeholder="N° Operación Yape / Plin / Voucher" />
+      </div>
+
+      <!-- Descuento y Calculadora de Vuelto -->
+      <div class="totales-resumen">
+        <div class="linea-resumen">
+          <span>Subtotal:</span>
+          <span>S/ {{ subtotalBruto() | number:'1.2-2' }}</span>
+        </div>
+        <div class="linea-resumen">
+          <span>Descuento (S/):</span>
+          <input type="number" min="0" step="0.50" [(ngModel)]="descuento" class="input-desc" />
+        </div>
+        <div class="linea-resumen total-pagar">
+          <span>A COBRAR AHORA:</span>
+          <span>S/ {{ montoACobrarAhora() | number:'1.2-2' }}</span>
+        </div>
+
+        <!-- Calculadora de vuelto solo para efectivo -->
+        <div class="vuelto-box" *ngIf="metodoPago === 'efectivo'">
+          <div class="linea-resumen">
+            <span>Efectivo recibido (S/):</span>
+            <input type="number" step="0.50" min="0" [(ngModel)]="efectivoRecibido" placeholder="0.00" class="input-desc" />
+          </div>
+
+          <!-- Atajos de billetes frecuentes -->
+          <div class="billetes-rapidos">
+            <button type="button" (click)="fijarEfectivoRapido(montoACobrarAhora())">Exacto</button>
+            <button type="button" (click)="fijarEfectivoRapido(20)">S/ 20</button>
+            <button type="button" (click)="fijarEfectivoRapido(50)">S/ 50</button>
+            <button type="button" (click)="fijarEfectivoRapido(100)">S/ 100</button>
+            <button type="button" (click)="fijarEfectivoRapido(200)">S/ 200</button>
+          </div>
+
+          <div class="linea-resumen vuelto-texto" *ngIf="efectivoRecibido && efectivoRecibido >= montoACobrarAhora()">
+            <span>Vuelto a entregar:</span>
+            <strong>S/ {{ vueltoCalculado() | number:'1.2-2' }}</strong>
+          </div>
+          <div class="linea-resumen faltante-texto" *ngIf="efectivoRecibido && efectivoRecibido > 0 && efectivoRecibido < montoACobrarAhora()">
+            <span>Falta cubrir:</span>
+            <strong>S/ {{ (montoACobrarAhora() - efectivoRecibido) | number:'1.2-2' }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-emitir" [disabled]="procesando()" (click)="emitirVenta()">
+        {{ procesando() ? 'Procesando...' : '✅ Cobrar y Emitir Ticket QR' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CREACIÓN RÁPIDA DE REPUESTO / PRODUCTO -->
+<div class="modal-overlay" *ngIf="modalProducto()">
+  <div class="modal-card modal-prod-completo">
+    <div class="modal-prod-header">
+      <h4>Registrar Nuevo Repuesto / Producto</h4>
+      <button type="button" class="btn-cerrar-x" (click)="modalProducto.set(false)">✕</button>
+    </div>
+
+    <div class="grid-modal-2">
+      <div class="campo-modal">
+        <label>Categoría</label>
+        <div class="fila-plus">
+          <select [(ngModel)]="nuevoProd.categoria_id">
+            <option [ngValue]="null">-- Sin categoría --</option>
+            <option *ngFor="let cat of categorias()" [ngValue]="cat.id">{{ cat.nombre }}</option>
+          </select>
+          <button type="button" class="btn-plus-cat" (click)="crearCategoriaRapida()" title="Nueva categoría">+</button>
+        </div>
+      </div>
+
+      <div class="campo-modal">
+        <label>Marca</label>
+        <div class="fila-plus">
+          <select [(ngModel)]="nuevoProd.marca_id">
+            <option [ngValue]="null">-- Sin marca --</option>
+            <option *ngFor="let m of marcas()" [ngValue]="m.id">{{ m.nombre }}</option>
+          </select>
+          <button type="button" class="btn-plus-cat" (click)="crearMarcaRapida()" title="Nueva marca">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-modal-2">
+      <div class="campo-modal">
+        <label>Código de Barras (vacío = auto)</label>
+        <div class="fila-plus">
+          <input type="text" [(ngModel)]="nuevoProd.codigo_barras" placeholder="775..." />
+          <button type="button" class="btn-plus-cat" (click)="generarCodigoBarrasRapido()" title="Generar código">⚡</button>
+        </div>
+      </div>
+
+      <div class="campo-modal">
+        <label>SKU / Código Interno</label>
+        <input type="text" [(ngModel)]="nuevoProd.sku" placeholder="Ej: PANT-RM9C-ORG" />
+      </div>
+    </div>
+
+    <div class="campo-modal">
+      <label>Nombre del Producto *</label>
+      <input type="text" [(ngModel)]="nuevoProd.nombre" placeholder="Ej: Pantalla Redmi 9C / Pin de Carga A33" />
+    </div>
+
+    <div class="campo-modal">
+      <label>Descripción / Calidad / Compatibilidad</label>
+      <input type="text" [(ngModel)]="nuevoProd.descripcion" placeholder="Ej: Calidad OLED con marco, original..." />
+    </div>
+
+    <div class="grid-modal-2">
+      <div class="campo-modal">
+        <label>Precio Compra (S/)</label>
+        <input type="number" step="0.01" min="0" [(ngModel)]="nuevoProd.precio_compra" placeholder="0.00" />
+      </div>
+      <div class="campo-modal">
+        <label>Precio Venta (S/) *</label>
+        <input type="number" step="0.01" min="0" [(ngModel)]="nuevoProd.precio_venta" placeholder="0.00" />
+      </div>
+    </div>
+
+    <div
+      class="barra-ganancia-pos"
+      [class.perdida]="calcularGananciaNuevoProd() < 0"
+      *ngIf="nuevoProd.precio_venta > 0 || nuevoProd.precio_compra > 0"
+    >
+      <span>Ganancia por unidad:</span>
+      <strong>S/ {{ calcularGananciaNuevoProd() | number:'1.2-2' }}</strong>
+    </div>
+
+    <div class="grid-modal-2">
+      <div class="campo-modal">
+        <label>Stock Inicial</label>
+        <input type="number" min="0" [(ngModel)]="nuevoProd.stock" />
+      </div>
+      <div class="campo-modal">
+        <label>Stock Mínimo (Alerta)</label>
+        <input type="number" min="0" [(ngModel)]="nuevoProd.stock_minimo" />
+      </div>
+    </div>
+
+    <div *ngIf="errorModalProducto()" class="alerta-error">{{ errorModalProducto() }}</div>
+
+    <div class="modal-btns">
+      <button type="button" class="btn-emitir" [disabled]="guardandoProducto()" (click)="guardarNuevoProducto()">
+        {{ guardandoProducto() ? 'Guardando...' : '💾 Guardar y Agregar' }}
+      </button>
+      <button type="button" class="btn-limpiar" (click)="modalProducto.set(false)">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL VERIFICAR / REIMPRIMIR TICKET POR QR -->
+<div class="modal-overlay" *ngIf="modalVerificarQR()">
+  <div class="modal-card modal-qr-check">
+    <div class="modal-prod-header">
+      <h4>🧾 Verificar / Reimprimir Comprobante</h4>
+      <button type="button" class="btn-cerrar-x" (click)="modalVerificarQR.set(false)">✕</button>
+    </div>
+
+    <p class="sub-qr-info">Escanea el código QR del ticket o ingresa su serie y número:</p>
+
+    <app-escaner-codigo (codigoDetectado)="buscarTicketPorQR($event)"></app-escaner-codigo>
+
+    <div class="fila-plus" style="margin-top: 0.75rem;">
+      <input
+        type="text"
+        [(ngModel)]="codigoTicketBuscar"
+        (keyup.enter)="buscarTicketPorQR()"
+        placeholder="Ej: NV01-00000001 o cadena QR..."
+      />
+      <button
+        type="button"
+        class="btn-nuevo-prod"
+        [disabled]="buscandoTicketQR()"
+        (click)="buscarTicketPorQR()"
+      >
+        {{ buscandoTicketQR() ? '...' : 'Buscar' }}
+      </button>
+    </div>
+
+    <div *ngIf="errorTicketQR()" class="alerta-error" style="margin-top: 0.65rem;">
+      {{ errorTicketQR() }}
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TICKET TÉRMICO -->
+<app-ticket-termico [ticket]="ticketGenerado()" (cerrar)="ticketGenerado.set(null)"></app-ticket-termico>

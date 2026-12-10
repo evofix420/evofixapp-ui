@@ -20,6 +20,9 @@
     "@angular/platform-server": "^22.3.0",
     "@angular/router": "^22.3.0",
     "@angular/ssr": "^22.3.0",
+    "@zxing/library": "^0.23.0",
+    "@zxing/ngx-scanner": "^22.0.1",
+    "angularx-qrcode": "^22.0.1",
     "express": "^5.1.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

@@ -1,0 +1,178 @@
+<div class="ordenes-container">
+  <!-- Barra de búsqueda y filtros -->
+  <div class="filtros-bar">
+    <input
+      type="text"
+      [(ngModel)]="buscar"
+      (keyup.enter)="cargarOrdenes()"
+      placeholder="Buscar por código, modelo o IMEI..."
+      class="input-buscar"
+    />
+
+    <select [(ngModel)]="estadoFiltro" (change)="cargarOrdenes()" class="select-estado">
+      <option value="">Todos los estados</option>
+      <option *ngFor="let est of estados" [value]="est.valor">{{ est.label }}</option>
+    </select>
+
+    <button type="button" class="btn-buscar" (click)="cargarOrdenes()">
+      Buscar
+    </button>
+  </div>
+
+  <div *ngIf="error()" class="error-msg">{{ error() }}</div>
+  <div *ngIf="cargando()" class="estado-vacio">Cargando órdenes...</div>
+
+  <div *ngIf="!cargando() && ordenes().length === 0" class="estado-vacio">
+    No se encontraron órdenes de servicio.
+  </div>
+
+  <!-- Lista de órdenes -->
+  <div class="grid-ordenes" *ngIf="!cargando() && ordenes().length > 0">
+    <div class="orden-item" *ngFor="let orden of ordenes()">
+      <div class="orden-top">
+        <div>
+          <span class="codigo-tracking">{{ orden.codigo_tracking || '#' + orden.id }}</span>
+          <h4 class="equipo-titulo">{{ orden.modelo }}</h4>
+          <small class="equipo-imei" *ngIf="orden.serie_imei">IMEI/Serie: {{ orden.serie_imei }}</small>
+        </div>
+
+        <select
+          class="badge-estado"
+          [ngClass]="'est-' + (orden.estado || 'recibido')"
+          [ngModel]="orden.estado || 'recibido'"
+          (ngModelChange)="cambiarEstado(orden, $event)"
+          [disabled]="actualizandoId() === orden.id"
+        >
+          <option *ngFor="let est of estados" [value]="est.valor">{{ est.label }}</option>
+        </select>
+      </div>
+
+      <div class="orden-info">
+        <p><strong>Cliente:</strong> {{ obtenerNombreCliente(orden) }}</p>
+        <p *ngIf="obtenerTelefonoCliente(orden)">
+          <strong>Teléfono:</strong> {{ obtenerTelefonoCliente(orden) }}
+        </p>
+        <p><strong>Falla:</strong> {{ orden.falla_reportada || '—' }}</p>
+      </div>
+
+      <div class="orden-montos">
+        <span>Total: <strong>S/ {{ orden.costo_total || 0 | number:'1.2-2' }}</strong></span>
+        <span>Adelanto: <strong>S/ {{ obtenerPagado(orden) | number:'1.2-2' }}</strong></span>
+        <span class="saldo">Saldo: <strong>S/ {{ obtenerSaldo(orden) | number:'1.2-2' }}</strong></span>
+      </div>
+
+      <div class="orden-acciones">
+        <button type="button" class="btn-detalle" (click)="abrirDetalle(orden)">
+          👁️ Ver Patrón / Fotos
+          <span class="pill-count" *ngIf="obtenerFotos(orden).length">
+            {{ obtenerFotos(orden).length }}
+          </span>
+        </button>
+
+        <button type="button" class="btn-cobrar" (click)="irACobrar(orden)">
+          💵 Cobrar
+        </button>
+      </div>
+
+      <!-- Acciones rápidas de mostrador -->
+      <div class="acciones-mostrador">
+        <button
+          type="button"
+          class="btn-mostrador btn-wsp-sm"
+          (click)="enviarWhatsAppEstado(orden)"
+          title="Enviar estado por WhatsApp"
+        >
+          💬 {{ orden.estado === 'listo' ? 'Avisar Listo' : 'WhatsApp' }}
+        </button>
+
+        <button
+          type="button"
+          class="btn-mostrador btn-ticket-sm"
+          (click)="reimprimirTicket(orden)"
+          title="Reimprimir ticket térmico con QR"
+        >
+          🖨️ Ticket
+        </button>
+
+        <button
+          type="button"
+          class="btn-mostrador btn-sticker-sm"
+          (click)="imprimirEtiquetaEquipo(orden)"
+          title="Imprimir etiqueta adhesiva 50x25mm"
+        >
+          🏷️ Etiqueta
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de Detalle: Patrón y Evidencia Fotográfica -->
+<div class="modal-backdrop" *ngIf="ordenDetalle() as orden" (click)="cerrarDetalle()">
+  <div class="modal-detalle" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h4>Detalle de Orden {{ orden.codigo_tracking || '#' + orden.id }}</h4>
+        <small>{{ orden.modelo }} — {{ orden.serie_imei || 'Sin IMEI' }}</small>
+      </div>
+      <button type="button" class="btn-cerrar" (click)="cerrarDetalle()">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="bloque-info">
+        <p><strong>Cliente:</strong> {{ obtenerNombreCliente(orden) }}</p>
+        <p><strong>Falla reportada:</strong> {{ orden.falla_reportada || '—' }}</p>
+        <p *ngIf="orden.accesorios_dejados || orden.observaciones">
+          <strong>Observaciones:</strong> {{ orden.accesorios_dejados || orden.observaciones }}
+        </p>
+      </div>
+
+      <!-- Seguridad: PIN y Patrón en solo lectura -->
+      <div class="bloque-seguridad">
+        <div>
+          <span class="label-sec">PIN / Contraseña</span>
+          <p class="valor-pin">{{ orden.clave_patron || orden.clave_equipo || 'Sin clave registrada' }}</p>
+        </div>
+
+        <div class="patron-box">
+          <span class="label-sec">Patrón de Desbloqueo</span>
+          <app-patron-desbloqueo
+            *ngIf="orden.patron_desbloqueo; else sinPatron"
+            [patron]="orden.patron_desbloqueo"
+            [soloLectura]="true"
+          ></app-patron-desbloqueo>
+          <ng-template #sinPatron>
+            <p class="texto-vacio">No registrado</p>
+          </ng-template>
+        </div>
+      </div>
+
+      <!-- Galería de Evidencia Fotográfica -->
+      <div class="bloque-fotos">
+        <span class="label-sec">
+          Evidencia Fotográfica ({{ obtenerFotos(orden).length }})
+        </span>
+
+        <div class="grid-evidencias" *ngIf="obtenerFotos(orden).length > 0; else sinFotos">
+          <div
+            class="thumb-evidencia"
+            *ngFor="let url of obtenerFotos(orden)"
+            (click)="fotoAmpliada.set(url)"
+          >
+            <img [src]="url" alt="Evidencia del equipo" loading="lazy" />
+          </div>
+        </div>
+
+        <ng-template #sinFotos>
+          <p class="texto-vacio">No se adjuntaron fotos en esta recepción.</p>
+        </ng-template>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox para ver la foto a pantalla completa -->
+<div class="lightbox-backdrop" *ngIf="fotoAmpliada() as foto" (click)="fotoAmpliada.set(null)">
+  <button type="button" class="lightbox-cerrar" (click)="fotoAmpliada.set(null)">✕</button>
+  <img [src]="foto" alt="Evidencia ampliada" (click)="$event.stopPropagation()" />
+</div>

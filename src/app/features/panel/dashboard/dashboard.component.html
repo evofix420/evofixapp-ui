@@ -14,10 +14,54 @@
         </div>
       </div>
 
-      <button type="button" class="btn-logout" (click)="auth.logout()">
-        <span>Cerrar sesión</span>
-        <span class="logout-icon">↪</span>
-      </button>
+      <div class="topbar-acciones">
+        <!-- Campana de Alertas de Stock -->
+        <div class="alerta-wrapper">
+          <button
+            type="button"
+            class="btn-campana"
+            [class.con-alerta]="productosBajoStock().length > 0"
+            (click)="panelAlertasAbierto.set(!panelAlertasAbierto())"
+            title="Alertas de inventario"
+          >
+            <span>🔔</span>
+            <span class="campana-badge" *ngIf="productosBajoStock().length > 0">
+              {{ productosBajoStock().length }}
+            </span>
+          </button>
+
+          <div class="alerta-dropdown" *ngIf="panelAlertasAbierto()">
+            <div class="alerta-drop-head">
+              <strong>⚠️ Alertas de Stock</strong>
+              <button type="button" (click)="panelAlertasAbierto.set(false)">✕</button>
+            </div>
+
+            <div class="alerta-drop-lista" *ngIf="productosBajoStock().length > 0; else sinAlertasDrop">
+              <div class="alerta-drop-item" *ngFor="let p of productosBajoStock()">
+                <div>
+                  <strong>{{ p.nombre }}</strong>
+                  <small>Mínimo: {{ p.stock_minimo ?? 2 }} unid.</small>
+                </div>
+                <span class="alerta-tag" [class.agotado]="p.stock === 0">
+                  {{ p.stock === 0 ? 'AGOTADO' : p.stock + ' unid.' }}
+                </span>
+              </div>
+              <button type="button" class="btn-ir-inv" (click)="irAInventarioDesdeAlerta()">
+                Ir a Inventario / Reponer →
+              </button>
+            </div>
+
+            <ng-template #sinAlertasDrop>
+              <p class="alerta-drop-ok">✅ Todo el inventario tiene stock saludable.</p>
+            </ng-template>
+          </div>
+        </div>
+
+        <button type="button" class="btn-logout" (click)="auth.logout()">
+          <span>Cerrar sesión</span>
+          <span class="logout-icon">↪</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -27,7 +71,7 @@
       <button
         type="button"
         [class.activa]="tabActiva() === 'estadisticas'"
-        (click)="tabActiva.set('estadisticas')"
+        (click)="seleccionarTab('estadisticas')"
       >
         📊 Estadísticas
       </button>
@@ -35,7 +79,7 @@
       <button
         type="button"
         [class.activa]="tabActiva() === 'ordenes'"
-        (click)="tabActiva.set('ordenes')"
+        (click)="seleccionarTab('ordenes')"
       >
         📋 Órdenes y Escáner QR
       </button>
@@ -43,7 +87,7 @@
       <button
         type="button"
         [class.activa]="tabActiva() === 'nueva'"
-        (click)="tabActiva.set('nueva')"
+        (click)="seleccionarTab('nueva')"
       >
         📷 Nueva Recepción
       </button>
@@ -51,24 +95,26 @@
       <button
         type="button"
         [class.activa]="tabActiva() === 'pos'"
-        (click)="tabActiva.set('pos')"
+        (click)="seleccionarTab('pos')"
       >
         🧾 Punto de Venta / Ticket
       </button>
-      
 
       <button
         type="button"
         [class.activa]="tabActiva() === 'productos'"
-        (click)="tabActiva.set('productos')"
+        (click)="seleccionarTab('productos')"
       >
         📦 Inventario / Productos
+        <span class="tab-badge-alerta" *ngIf="productosBajoStock().length > 0">
+          {{ productosBajoStock().length }}
+        </span>
       </button>
 
       <button
         type="button"
         [class.activa]="tabActiva() === 'clientes'"
-        (click)="tabActiva.set('clientes')"
+        (click)="seleccionarTab('clientes')"
       >
         👥 Clientes
       </button>
@@ -76,7 +122,7 @@
       <button
         type="button"
         [class.activa]="tabActiva() === 'historial'"
-        (click)="tabActiva.set('historial')"
+        (click)="seleccionarTab('historial')"
       >
         💰 Caja y Ventas
       </button>
@@ -84,7 +130,7 @@
       <button
         type="button"
         [class.activa]="tabActiva() === 'config'"
-        (click)="tabActiva.set('config')"
+        (click)="seleccionarTab('config')"
       >
         ⚙️ Mi Taller
       </button>
@@ -102,9 +148,10 @@
 
     <app-nueva-orden *ngIf="tabActiva() === 'nueva'"></app-nueva-orden>
 
-    <app-punto-venta
+   <app-punto-venta
       *ngIf="tabActiva() === 'pos'"
       [ordenParaCobrar]="ordenSeleccionadaParaCobro()"
+      (ventaEmitida)="verificarStockBajo(false)"
     ></app-punto-venta>
 
     <app-productos *ngIf="tabActiva() === 'productos'"></app-productos>
@@ -115,4 +162,7 @@
 
     <app-configuracion-taller *ngIf="tabActiva() === 'config'"></app-configuracion-taller>
   </main>
+
+  <!-- Notificaciones Flotantes (Toast) -->
+  <app-toast-notificaciones></app-toast-notificaciones>
 </div>

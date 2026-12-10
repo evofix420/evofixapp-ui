@@ -1,9 +1,10 @@
-import { Component, Input, OnChanges, OnInit, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnInit, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductosService } from '../../../core/services/productos.service';
 import { VentasService } from '../../../core/services/ventas.service';
 import { ConsultasService } from '../../../core/services/consultas.service';
+import { NotificacionService } from '../../../core/services/notificacion.service';
 import { EscanerCodigoComponent } from '../../../shared/components/escaner-codigo/escaner-codigo';
 import { TicketTermicoComponent } from '../../../shared/components/ticket-termico/ticket-termico';
 
@@ -18,8 +19,10 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
   private productosService = inject(ProductosService);
   private ventasService = inject(VentasService);
   private consultasService = inject(ConsultasService);
+  private notiService = inject(NotificacionService);
 
   @Input() ordenParaCobrar: any = null;
+  @Output() ventaEmitida = new EventEmitter<void>();
 
   productosCatalogo = signal<any[]>([]);
   productosFiltrados = signal<any[]>([]);
@@ -158,7 +161,6 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     const val = this.filtroProducto.trim();
     if (!val) return;
 
-    // Si se escanea un QR de ticket SUNAT (con '|') o URL de ticket con pistola láser
     if (val.includes('|') || val.includes('/ticket/')) {
       this.buscarTicketPorQR(val);
       this.filtroProducto = '';
@@ -182,7 +184,6 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     this.mensajeError.set('');
     const limpio = codigo.trim();
 
-    // Si el escáner principal lee el QR de un ticket emitido, lo abre directamente
     if (limpio.includes('|') || limpio.includes('/ticket/')) {
       this.buscarTicketPorQR(limpio);
       return;
@@ -353,6 +354,13 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
           ticket.pago.vuelto = vueltoFinal;
         }
         this.ticketGenerado.set(ticket);
+
+        // Disparar alerta flotante si algún producto vendido cayó en stock mínimo
+        if (res.alertas_stock?.length > 0) {
+          this.notiService.notificarStockBajo(res.alertas_stock);
+        }
+        this.ventaEmitida.emit();
+
         this.limpiarCarrito();
         this.clienteDocNum = '';
         this.clienteNombre = '';

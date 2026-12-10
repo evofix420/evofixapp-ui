@@ -157,16 +157,19 @@
         </ng-template>
       </div>
 
-      <!-- Alertas de Stock Bajo -->
+     <!-- Alertas de Stock Bajo -->
       <div class="panel-card">
         <div class="panel-card-head">
           <h3>⚠️ Alertas de Stock Bajo</h3>
+          <span class="badge-soft" *ngIf="d.productos_bajo_stock?.length > 0">
+            {{ d.productos_bajo_stock.length }} alerta(s)
+          </span>
         </div>
         <div class="stock-list" *ngIf="d.productos_bajo_stock?.length > 0; else stockOkTpl">
           <div class="stock-row" *ngFor="let p of d.productos_bajo_stock">
             <div>
               <strong>{{ p.nombre }}</strong>
-              <small>{{ p.codigo || 'Sin SKU' }}</small>
+              <small>{{ p.codigo || 'Sin SKU' }} · Mín: {{ p.stock_minimo ?? 2 }}</small>
             </div>
             <span class="stock-pill" [class.agotado]="p.stock === 0">
               {{ p.stock === 0 ? 'AGOTADO' : p.stock + ' unid.' }}

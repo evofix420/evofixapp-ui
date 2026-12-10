@@ -101,8 +101,8 @@ export class ProductosComponent implements OnInit {
       descripcion: prod.descripcion || '',
       precio_compra: Number(prod.precio_compra || 0),
       precio_venta: Number(prod.precio_venta || 0),
-      stock: Number(prod.stock || 0),
-      stock_minimo: Number(prod.stock_minimo || 2)
+      stock: Number(prod.stock ?? 0),
+      stock_minimo: prod.stock_minimo !== undefined && prod.stock_minimo !== null ? Number(prod.stock_minimo) : 2
     };
     this.modalAbierto.set(true);
   }

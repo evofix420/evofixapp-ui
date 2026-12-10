@@ -82,107 +82,13 @@
   letter-spacing: 0.03em;
 }
 
-.btn-logout {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 0.9rem;
-  background: rgba(239, 68, 68, 0.14);
-  border: 1px solid rgba(248, 113, 113, 0.32);
-  color: #fecaca;
-  border-radius: 9px;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s, color 0.15s;
-}
-
-.btn-logout:hover {
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #ffffff;
-}
-
-/* Barra de Pestañas */
-.nav-wrapper {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
-}
-
-.tabs-nav {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 0.65rem 1.25rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tabs-nav::-webkit-scrollbar {
-  display: none;
-}
-
-.tabs-nav button {
-  padding: 0.55rem 0.95rem;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #475569;
-  border-radius: 10px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s ease;
-}
-
-.tabs-nav button:hover:not(.activa) {
-  background: #f1f5f9;
-  color: #0f172a;
-  border-color: #cbd5e1;
-}
-
-.tabs-nav button.activa {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #ffffff;
-  font-weight: 700;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
-}
-
-/* Contenedor Principal */
-.panel-content {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 1.25rem;
-}
-
-@media (max-width: 600px) {
-  .topbar-inner {
-    padding: 0.75rem 1rem;
-  }
-  .taller-identidad h2 {
-    font-size: 0.98rem;
-  }
-  .btn-logout span:first-child {
-    display: none;
-  }
-  .tabs-nav {
-    padding: 0.55rem 1rem;
-  }
-  .panel-content {
-    padding: 1rem 0.75rem;
-  }
-
-  .topbar-acciones {
+.topbar-acciones {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
+/* Campana y Dropdown de Alertas */
 .alerta-wrapper {
   position: relative;
 }
@@ -200,11 +106,16 @@
   color: #f8fafc;
   font-size: 17px;
   cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn-campana:hover {
+  background: rgba(255, 255, 255, 0.15);
 }
 
 .btn-campana.con-alerta {
-  border-color: rgba(245, 158, 11, 0.6);
-  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.18);
 }
 
 .campana-badge {
@@ -222,6 +133,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
 .alerta-dropdown {
@@ -313,6 +225,10 @@
   cursor: pointer;
 }
 
+.btn-ir-inv:hover {
+  background: #1d4ed8;
+}
+
 .alerta-drop-ok {
   margin: 0;
   padding: 16px;
@@ -321,16 +237,120 @@
   color: #16a34a;
 }
 
+/* Botón Cerrar Sesión */
+.btn-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.32);
+  color: #fecaca;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+
+.btn-logout:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+/* Barra de Pestañas */
+.nav-wrapper {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+}
+
+.tabs-nav {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0.65rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.tabs-nav button {
+  padding: 0.55rem 0.95rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.tabs-nav button:hover:not(.activa) {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.tabs-nav button.activa {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
 .tab-badge-alerta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   margin-left: 6px;
-  padding: 1px 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 999px;
   background: #ef4444;
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.4);
 }
+
+/* Contenedor Principal */
+.panel-content {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+/* Responsive Móvil */
+@media (max-width: 600px) {
+  .topbar-inner {
+    padding: 0.75rem 1rem;
+  }
+  .taller-identidad h2 {
+    font-size: 0.98rem;
+  }
+  .btn-logout span:first-child {
+    display: none;
+  }
+  .tabs-nav {
+    padding: 0.55rem 1rem;
+  }
+  .panel-content {
+    padding: 1rem 0.75rem;
+  }
+  .alerta-dropdown {
+    right: -45px;
+    width: 290px;
+  }
 }

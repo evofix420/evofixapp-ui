@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { tap } from 'rxjs/operators';
@@ -12,6 +12,12 @@ export class AuthService {
 
   usuarioActual = signal<any>(this.obtenerUsuarioGuardado());
 
+  rolActual = computed(() => String(this.usuarioActual()?.rol || '').toLowerCase());
+  esSuperAdmin = computed(() => this.rolActual() === 'super_admin');
+  esAdmin = computed(() => ['admin', 'super_admin'].includes(this.rolActual()));
+  esCajero = computed(() => this.rolActual() === 'cajero');
+  esTecnico = computed(() => this.rolActual() === 'tecnico');
+
   login(email: string, password: string) {
     return this.http.post<any>(`${this.apiUrl}/login`, { email, password }).pipe(
       tap(res => {
@@ -22,6 +28,27 @@ export class AuthService {
         }
       })
     );
+  }
+
+  tieneRol(...roles: string[]): boolean {
+    const actual = this.rolActual();
+    return roles.map(r => r.toLowerCase()).includes(actual);
+  }
+
+  actualizarTallerLocal(tallerActualizado: any) {
+    const actual = this.usuarioActual();
+    if (!actual) return;
+
+    const usuarioSincronizado = {
+      ...actual,
+      taller: {
+        ...(actual.taller || {}),
+        ...tallerActualizado
+      }
+    };
+
+    localStorage.setItem('taller_usuario', JSON.stringify(usuarioSincronizado));
+    this.usuarioActual.set(usuarioSincronizado);
   }
 
   obtenerToken(): string | null {
@@ -40,7 +67,12 @@ export class AuthService {
   }
 
   private obtenerUsuarioGuardado() {
-    const data = localStorage.getItem('taller_usuario');
-    return data ? JSON.parse(data) : null;
+    try {
+      const data = localStorage.getItem('taller_usuario');
+      return data ? JSON.parse(data) : null;
+    } catch {
+      localStorage.removeItem('taller_usuario');
+      return null;
+    }
   }
 }

@@ -16,10 +16,10 @@
     </button>
   </div>
 
-  <div *ngIf="mensajeExito()" class="alerta-ok">{{ mensajeExito() }}</div>
-  <div *ngIf="mensajeError()" class="alerta-err">{{ mensajeError() }}</div>
+  <div *ngIf="mensajeExito()" class="alerta-ok">✓ {{ mensajeExito() }}</div>
+  <div *ngIf="mensajeError()" class="alerta-err">⚠️ {{ mensajeError() }}</div>
 
-  <!-- Formulario alineado con etiquetas claras -->
+  <!-- Formulario responsivo -->
   <div class="nueva-serie-form">
     <div class="campo-form campo-tipo">
       <label>Tipo de comprobante</label>
@@ -46,6 +46,7 @@
       <input
         type="number"
         min="0"
+        inputmode="numeric"
         [(ngModel)]="nuevaSerie.correlativo_actual"
         class="inp-corr"
       />
@@ -56,7 +57,7 @@
     </button>
   </div>
 
-  <!-- Tabla de series registradas -->
+  <!-- Tabla en escritorio / Tarjetas apiladas en móvil -->
   <div class="tabla-wrap" *ngIf="series().length > 0; else sinSeriesTpl">
     <table class="tabla-series">
       <thead>
@@ -71,24 +72,27 @@
       </thead>
       <tbody>
         <tr *ngFor="let s of series()" [class.fila-inactiva]="!s.activo">
-          <td>
+          <td data-label="Tipo">
             <span class="tipo-pill" [ngClass]="'t-' + s.tipo_comprobante">
               {{ nombreTipo(s.tipo_comprobante) }}
             </span>
           </td>
-          <td><strong>{{ s.serie }}</strong></td>
-          <td>
+          <td data-label="Serie">
+            <strong class="serie-codigo">{{ s.serie }}</strong>
+          </td>
+          <td data-label="Último N°">
             <input
               type="number"
               min="0"
+              inputmode="numeric"
               [(ngModel)]="s.correlativo_actual"
               class="corr-inline"
             />
           </td>
-          <td class="preview-num">
+          <td data-label="Siguiente Ticket" class="preview-num">
             {{ s.serie }}-{{ formatearCorrelativo(s.correlativo_actual + 1) }}
           </td>
-          <td>
+          <td data-label="Estado">
             <button
               type="button"
               class="badge-estado"
@@ -99,7 +103,7 @@
               {{ s.activo ? '● Activa' : '○ Inactiva' }}
             </button>
           </td>
-          <td class="der">
+          <td data-label="Acciones" class="der td-acciones">
             <button
               type="button"
               class="btn-guardar-corr"

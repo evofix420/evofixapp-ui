@@ -1,0 +1,121 @@
+<div class="equipo-card">
+  <div class="equipo-header">
+    <div>
+      <h3>👥 Equipo del Taller (Técnicos y Cajeros)</h3>
+      <p class="sub">
+        Crea cuentas con permisos limitados para tu personal sin exponer estadísticas ni configuración.
+      </p>
+    </div>
+    <span class="contador-pill">{{ equipo().length }} usuarios</span>
+  </div>
+
+  <div *ngIf="exito()" class="alerta-ok">✓ {{ exito() }}</div>
+  <div *ngIf="error()" class="alerta-err">⚠️ {{ error() }}</div>
+
+  <!-- Formulario de Alta -->
+  <form class="nuevo-equipo-form" (ngSubmit)="agregarIntegrante()">
+    <div class="campo-eq">
+      <label>Nombres *</label>
+      <input type="text" [(ngModel)]="nuevoUsuario.nombres" name="nombres" placeholder="Ej: Luis" required />
+    </div>
+
+    <div class="campo-eq">
+      <label>Apellidos</label>
+      <input type="text" [(ngModel)]="nuevoUsuario.apellido_paterno" name="apellidos" placeholder="Ej: Mendoza" />
+    </div>
+
+    <div class="campo-eq">
+      <label>DNI</label>
+      <input type="text" maxlength="8" inputmode="numeric" [(ngModel)]="nuevoUsuario.numero_documento" name="dni" placeholder="71234567" />
+    </div>
+
+    <div class="campo-eq">
+      <label>Rol *</label>
+      <select [(ngModel)]="nuevoUsuario.rol" name="rol">
+        <option value="tecnico">🔧 Técnico (Órdenes y Recepción)</option>
+        <option value="cajero">🧾 Cajero (POS, Caja y Recepción)</option>
+      </select>
+    </div>
+
+    <div class="campo-eq campo-email">
+      <label>Correo de acceso *</label>
+      <input type="email" [(ngModel)]="nuevoUsuario.email" name="email" placeholder="tecnico@evofix.pe" required />
+    </div>
+
+    <div class="campo-eq">
+      <label>Contraseña *</label>
+      <input type="password" [(ngModel)]="nuevoUsuario.password" name="password" placeholder="Mín. 6 caracteres" required />
+    </div>
+
+    <button type="submit" class="btn-crear-eq" [disabled]="guardando()">
+      {{ guardando() ? 'Creando...' : '+ Agregar Personal' }}
+    </button>
+  </form>
+
+  <!-- Lista / Tabla de Personal -->
+  <div class="tabla-wrap" *ngIf="equipo().length > 0">
+    <table class="tabla-equipo">
+      <thead>
+        <tr>
+          <th>Integrante</th>
+          <th>Correo</th>
+          <th>Rol</th>
+          <th>Estado</th>
+          <th class="der">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let u of equipo()" [class.inactivo]="!u.activo">
+          <td data-label="Integrante">
+            <strong>{{ u.nombre_completo }}</strong>
+            <small class="dni-sub" *ngIf="u.numero_documento && u.numero_documento !== '00000000'">
+              DNI: {{ u.numero_documento }}
+            </small>
+          </td>
+          <td data-label="Correo">{{ u.email }}</td>
+          <td data-label="Rol">
+            <ng-container *ngIf="esDueno(u.rol); else selectorRolTpl">
+              <span class="rol-pill admin">{{ u.rol | uppercase }}</span>
+            </ng-container>
+            <ng-template #selectorRolTpl>
+              <select
+                class="select-rol-inline"
+                [ngModel]="u.rol"
+                (ngModelChange)="cambiarRol(u, $event)"
+              >
+                <option value="tecnico">TECNICO</option>
+                <option value="cajero">CAJERO</option>
+              </select>
+            </ng-template>
+          </td>
+          <td data-label="Estado">
+            <span class="estado-pill" [class.activo]="u.activo">
+              {{ u.activo ? '● Activo' : '○ Suspendido' }}
+            </span>
+          </td>
+          <td data-label="Acciones" class="der td-acciones">
+            <ng-container *ngIf="!esDueno(u.rol) && u.id !== auth.usuarioActual()?.id; else cuentaPrincipalTpl">
+              <div class="acciones-grupo">
+                <button type="button" class="btn-mini clave" (click)="resetearClave(u)" title="Cambiar contraseña">
+                  🔑 Clave
+                </button>
+                <button
+                  type="button"
+                  class="btn-mini"
+                  [class.suspender]="u.activo"
+                  [class.activar]="!u.activo"
+                  (click)="toggleActivo(u)"
+                >
+                  {{ u.activo ? 'Bloquear' : 'Activar' }}
+                </button>
+              </div>
+            </ng-container>
+            <ng-template #cuentaPrincipalTpl>
+              <span class="texto-muted">Cuenta principal</span>
+            </ng-template>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

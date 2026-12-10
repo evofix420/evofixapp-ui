@@ -335,22 +335,52 @@
 /* Responsive Móvil */
 @media (max-width: 600px) {
   .topbar-inner {
-    padding: 0.75rem 1rem;
+    padding: 0.65rem 0.85rem;
+    gap: 0.5rem;
+  }
+  .taller-identidad {
+    gap: 0.55rem;
+    min-width: 0;
+    flex: 1;
+  }
+  .taller-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 1rem;
   }
   .taller-identidad h2 {
-    font-size: 0.98rem;
+    font-size: 0.92rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .user-meta {
+    font-size: 0.72rem;
+    gap: 0.35rem;
+  }
+  .topbar-acciones {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .btn-campana {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+  .btn-logout {
+    padding: 0.45rem 0.65rem;
   }
   .btn-logout span:first-child {
     display: none;
   }
   .tabs-nav {
-    padding: 0.55rem 1rem;
+    padding: 0.5rem 0.85rem;
   }
   .panel-content {
-    padding: 1rem 0.75rem;
+    padding: 0.85rem 0.65rem;
   }
   .alerta-dropdown {
-    right: -45px;
-    width: 290px;
+    right: -42px;
+    width: min(295px, calc(100vw - 24px));
   }
 }

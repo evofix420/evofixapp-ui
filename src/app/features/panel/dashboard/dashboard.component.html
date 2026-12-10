@@ -16,7 +16,7 @@
 
       <div class="topbar-acciones">
         <!-- Campana de Alertas de Stock -->
-        <div class="alerta-wrapper">
+        <div class="alerta-wrapper" *ngIf="puedeVerTab('productos')">
           <button
             type="button"
             class="btn-campana"
@@ -65,10 +65,11 @@
     </div>
   </header>
 
-  <!-- Navegación por Pestañas -->
+  <!-- Navegación por Pestañas (Filtrada por Rol) -->
   <div class="nav-wrapper">
     <nav class="tabs-nav" aria-label="Módulos del taller">
       <button
+        *ngIf="puedeVerTab('estadisticas')"
         type="button"
         [class.activa]="tabActiva() === 'estadisticas'"
         (click)="seleccionarTab('estadisticas')"
@@ -77,6 +78,7 @@
       </button>
 
       <button
+        *ngIf="puedeVerTab('ordenes')"
         type="button"
         [class.activa]="tabActiva() === 'ordenes'"
         (click)="seleccionarTab('ordenes')"
@@ -85,6 +87,7 @@
       </button>
 
       <button
+        *ngIf="puedeVerTab('nueva')"
         type="button"
         [class.activa]="tabActiva() === 'nueva'"
         (click)="seleccionarTab('nueva')"
@@ -93,6 +96,7 @@
       </button>
 
       <button
+        *ngIf="puedeVerTab('pos')"
         type="button"
         [class.activa]="tabActiva() === 'pos'"
         (click)="seleccionarTab('pos')"
@@ -101,6 +105,7 @@
       </button>
 
       <button
+        *ngIf="puedeVerTab('productos')"
         type="button"
         [class.activa]="tabActiva() === 'productos'"
         (click)="seleccionarTab('productos')"
@@ -112,6 +117,7 @@
       </button>
 
       <button
+        *ngIf="puedeVerTab('clientes')"
         type="button"
         [class.activa]="tabActiva() === 'clientes'"
         (click)="seleccionarTab('clientes')"
@@ -120,6 +126,7 @@
       </button>
 
       <button
+        *ngIf="puedeVerTab('historial')"
         type="button"
         [class.activa]="tabActiva() === 'historial'"
         (click)="seleccionarTab('historial')"
@@ -128,39 +135,65 @@
       </button>
 
       <button
+        *ngIf="puedeVerTab('config')"
         type="button"
         [class.activa]="tabActiva() === 'config'"
         (click)="seleccionarTab('config')"
       >
         ⚙️ Mi Taller
       </button>
+
+      <button
+        *ngIf="puedeVerTab('super_admin')"
+        type="button"
+        [class.activa]="tabActiva() === 'super_admin'"
+        (click)="seleccionarTab('super_admin')"
+      >
+        👑 Super Admin
+      </button>
     </nav>
   </div>
 
   <!-- Contenido Dinámico -->
   <main class="panel-content">
-    <app-resumen-estadisticas *ngIf="tabActiva() === 'estadisticas'"></app-resumen-estadisticas>
+    <app-resumen-estadisticas
+      *ngIf="tabActiva() === 'estadisticas' && puedeVerTab('estadisticas')"
+    ></app-resumen-estadisticas>
 
     <app-lista-ordenes
-      *ngIf="tabActiva() === 'ordenes'"
+      *ngIf="tabActiva() === 'ordenes' && puedeVerTab('ordenes')"
       (cobrarOrden)="irACobrarOrden($event)"
     ></app-lista-ordenes>
 
-    <app-nueva-orden *ngIf="tabActiva() === 'nueva'"></app-nueva-orden>
+    <app-nueva-orden
+      *ngIf="tabActiva() === 'nueva' && puedeVerTab('nueva')"
+    ></app-nueva-orden>
 
-   <app-punto-venta
-      *ngIf="tabActiva() === 'pos'"
+    <app-punto-venta
+      *ngIf="tabActiva() === 'pos' && puedeVerTab('pos')"
       [ordenParaCobrar]="ordenSeleccionadaParaCobro()"
       (ventaEmitida)="verificarStockBajo(false)"
     ></app-punto-venta>
 
-    <app-productos *ngIf="tabActiva() === 'productos'"></app-productos>
+    <app-productos
+      *ngIf="tabActiva() === 'productos' && puedeVerTab('productos')"
+    ></app-productos>
 
-    <app-clientes *ngIf="tabActiva() === 'clientes'"></app-clientes>
+    <app-clientes
+      *ngIf="tabActiva() === 'clientes' && puedeVerTab('clientes')"
+    ></app-clientes>
 
-    <app-historial-ventas *ngIf="tabActiva() === 'historial'"></app-historial-ventas>
+    <app-historial-ventas
+      *ngIf="tabActiva() === 'historial' && puedeVerTab('historial')"
+    ></app-historial-ventas>
 
-    <app-configuracion-taller *ngIf="tabActiva() === 'config'"></app-configuracion-taller>
+    <app-configuracion-taller
+      *ngIf="tabActiva() === 'config' && puedeVerTab('config')"
+    ></app-configuracion-taller>
+
+    <app-super-admin
+      *ngIf="tabActiva() === 'super_admin' && puedeVerTab('super_admin')"
+    ></app-super-admin>
   </main>
 
   <!-- Notificaciones Flotantes (Toast) -->

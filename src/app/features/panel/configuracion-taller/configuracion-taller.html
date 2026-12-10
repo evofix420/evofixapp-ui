@@ -1,59 +1,87 @@
 <div class="config-layout">
-  <!-- Formulario -->
+  <!-- Formulario Principal -->
   <form class="config-card" (ngSubmit)="guardar()">
-    <h3>Datos del Taller</h3>
-    <p class="subtitulo">
-      Esta información aparecerá en tus tickets térmicos y en la página de seguimiento QR.
-    </p>
+    <div class="card-header-flex">
+      <div>
+        <h3>⚙️ Identidad y Datos del Taller</h3>
+        <p class="subtitulo">
+          Se imprime en tus tickets térmicos (58mm/80mm) y en el seguimiento público QR.
+        </p>
+      </div>
+      <span class="badge-estado" [class.completo]="form.nombre_comercial && form.ruc && form.direccion">
+        {{ form.nombre_comercial && form.ruc && form.direccion ? 'Perfil Completo' : 'Datos Básicos' }}
+      </span>
+    </div>
 
     <div *ngIf="cargando()" class="info-msg">Cargando datos del taller...</div>
 
+    <!-- Bloque de Logotipo -->
     <div class="logo-uploader">
       <div class="logo-preview">
         <img *ngIf="form.logo_url; else sinLogo" [src]="form.logo_url" alt="Logo del taller" />
-        <ng-template #sinLogo><span>Sin Logo</span></ng-template>
+        <ng-template #sinLogo>
+          <div class="sin-logo-box">
+            <span>🏪</span>
+            <small>Sin Logo</small>
+          </div>
+        </ng-template>
       </div>
 
       <div class="logo-controles">
-        <label class="btn-subir">
-          📷 Subir Logo
-          <input type="file" accept="image/*" (change)="onLogoSeleccionado($event)" hidden />
-        </label>
-        <button *ngIf="form.logo_url" type="button" class="btn-quitar" (click)="quitarLogo()">
-          Quitar
-        </button>
-        <small>PNG o JPG recomendado (máx. 1.5 MB)</small>
+        <div class="logo-botones">
+          <label class="btn-subir">
+            📷 Subir / Cambiar Logo
+            <input type="file" accept="image/*" (change)="onLogoSeleccionado($event)" hidden />
+          </label>
+          <button *ngIf="form.logo_url" type="button" class="btn-quitar" (click)="quitarLogo()">
+            Quitar
+          </button>
+        </div>
+        <small>Se optimiza automáticamente para impresora térmica (PNG/JPG de alto contraste).</small>
       </div>
     </div>
 
     <div class="campo">
-      <label>Nombre Comercial *</label>
+      <label>Nombre Comercial del Taller *</label>
       <input
         type="text"
         [(ngModel)]="form.nombre_comercial"
         name="nombre_comercial"
-        placeholder="Ej: Movil Evolution Servicio Técnico"
+        placeholder="Ej: evofix 420 - Servicio Técnico Especializado"
         required
       />
     </div>
 
     <div class="grid-2">
       <div class="campo">
-        <label>RUC</label>
-        <input
-          type="text"
-          [(ngModel)]="form.ruc"
-          name="ruc"
-          maxlength="11"
-          placeholder="Ej: 10712345671"
-        />
+        <label>RUC (11 dígitos)</label>
+        <div class="input-con-boton">
+          <input
+            type="text"
+            [(ngModel)]="form.ruc"
+            name="ruc"
+            maxlength="11"
+            inputmode="numeric"
+            placeholder="Ej: 10712345671"
+          />
+          <button
+            type="button"
+            class="btn-sunat"
+            (click)="consultarSunatPorRuc()"
+            [disabled]="consultandoRuc() || (form.ruc || '').trim().length !== 11"
+            title="Autocompletar dirección desde SUNAT"
+          >
+            {{ consultandoRuc() ? '...' : '🔍 SUNAT' }}
+          </button>
+        </div>
       </div>
 
       <div class="campo">
-        <label>Teléfono / WhatsApp</label>
+        <label>Teléfono / WhatsApp de Contacto</label>
         <input
           type="tel"
           [(ngModel)]="form.telefono"
+          (blur)="limpiarTelefono()"
           name="telefono"
           placeholder="Ej: 966123456"
         />
@@ -70,27 +98,92 @@
       />
     </div>
 
-    <div *ngIf="error()" class="alert-error">{{ error() }}</div>
+    <div *ngIf="error()" class="alert-error">⚠️ {{ error() }}</div>
     <div *ngIf="exito()" class="alert-ok">✓ {{ exito() }}</div>
 
-    <button type="submit" class="btn-guardar" [disabled]="guardando()">
-      {{ guardando() ? 'Guardando...' : 'Guardar Configuración' }}
-    </button>
+    <div class="form-footer">
+      <button type="submit" class="btn-guardar" [disabled]="guardando()">
+        {{ guardando() ? 'Guardando cambios...' : '💾 Guardar Configuración' }}
+      </button>
+    </div>
   </form>
 
-  <!-- Vista previa en tiempo real -->
+  <!-- Vista Previa en Tiempo Real -->
   <div class="preview-card">
-    <h4>Vista Previa en Ticket</h4>
-    <div class="ticket-demo">
+    <div class="preview-topbar">
+      <h4>🧾 Vista Previa de Ticket</h4>
+      <div class="preview-switches">
+        <button
+          type="button"
+          [class.activo]="tipoPreview() === 'recepcion'"
+          (click)="tipoPreview.set('recepcion')"
+        >
+          Orden
+        </button>
+        <button
+          type="button"
+          [class.activo]="tipoPreview() === 'venta'"
+          (click)="tipoPreview.set('venta')"
+        >
+          Venta
+        </button>
+        <button
+          type="button"
+          [class.activo]="anchoPreview() === '58mm'"
+          (click)="anchoPreview.set(anchoPreview() === '80mm' ? '58mm' : '80mm')"
+          title="Alternar ancho de papel"
+        >
+          {{ anchoPreview() }}
+        </button>
+      </div>
+    </div>
+
+    <div class="ticket-demo" [class.papel-58]="anchoPreview() === '58mm'">
       <img *ngIf="form.logo_url" [src]="form.logo_url" alt="Logo" class="ticket-logo" />
       <h5>{{ form.nombre_comercial || 'NOMBRE DE TU TALLER' }}</h5>
       <p *ngIf="form.ruc">RUC: {{ form.ruc }}</p>
       <p *ngIf="form.direccion">{{ form.direccion }}</p>
-      <p *ngIf="form.telefono">Tel: {{ form.telefono }}</p>
+      <p *ngIf="form.telefono">WhatsApp / Tel: {{ form.telefono }}</p>
+
       <div class="linea-demo"></div>
-      <p><strong>COMPROBANTE DE RECEPCIÓN</strong></p>
-      <p class="trk-demo">TRK-A1B2C3</p>
+
+      <ng-container *ngIf="tipoPreview() === 'recepcion'; else previewVentaTpl">
+        <p><strong>ORDEN DE SERVICIO TÉCNICO</strong></p>
+        <p class="trk-demo">TRK-A1B2C3</p>
+        <div class="detalle-demo">
+          <span>Equipo: Samsung Galaxy A33</span>
+          <span>Falla: Cambio de pantalla</span>
+          <span>Total: S/ 220.00 · Saldo: S/ 120.00</span>
+        </div>
+      </ng-container>
+
+      <ng-template #previewVentaTpl>
+        <p><strong>NOTA DE VENTA ELECTRÓNICA</strong></p>
+        <p class="trk-demo">NV01-00000015</p>
+        <div class="detalle-demo">
+          <span>1x Batería iPhone 13 ... S/ 150.00</span>
+          <span><strong>TOTAL PAGADO: S/ 150.00</strong></span>
+        </div>
+      </ng-template>
+
+      <div class="linea-demo"></div>
+      <p class="pie-demo">Escanea el QR para consultar estado o autenticidad</p>
     </div>
+
+    <a
+      *ngIf="form.telefono"
+      class="btn-test-wa"
+      [href]="'https://wa.me/51' + form.telefono"
+      target="_blank"
+      rel="noopener"
+    >
+      💬 Probar enlace directo de WhatsApp ({{ form.telefono }})
+    </a>
   </div>
-  <app-gestion-series></app-gestion-series>
+
+  <!-- Gestión de Series a Ancho Completo -->
+  <div class="series-full-width">
+    <app-gestion-series></app-gestion-series>
+    <app-gestion-equipo></app-gestion-equipo>
+  </div>
 </div>

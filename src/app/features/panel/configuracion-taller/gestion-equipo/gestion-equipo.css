@@ -1,0 +1,317 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.equipo-card {
+  width: 100%;
+  min-width: 0;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 1.35rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  margin-top: 1.25rem;
+}
+
+.equipo-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.equipo-header h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #0f172a;
+}
+
+.equipo-header .sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.83rem;
+  color: #64748b;
+}
+
+.contador-pill {
+  padding: 0.25rem 0.7rem;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.alerta-ok {
+  padding: 0.65rem 0.85rem;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-bottom: 0.9rem;
+}
+
+.alerta-err {
+  padding: 0.65rem 0.85rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  margin-bottom: 0.9rem;
+}
+
+.nuevo-equipo-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+  padding: 0.95rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 1.1rem;
+}
+
+.campo-eq {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.campo-email {
+  grid-column: span 2;
+}
+
+.campo-eq label {
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.campo-eq input,
+.campo-eq select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.btn-crear-eq {
+  height: 40px;
+  padding: 0 1rem;
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-crear-eq:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.tabla-equipo {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.tabla-equipo th {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.tabla-equipo td {
+  padding: 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.tabla-equipo th.der,
+.tabla-equipo td.der {
+  text-align: right;
+}
+
+.tabla-equipo tr.inactivo {
+  opacity: 0.62;
+  background: #fafafa;
+}
+
+.dni-sub {
+  display: block;
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.rol-pill.admin {
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #6d28d9;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.select-rol-inline {
+  padding: 0.3rem 0.55rem;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #f8fafc;
+}
+
+.estado-pill {
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.estado-pill.activo {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.acciones-grupo {
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+.btn-mini {
+  padding: 0.36rem 0.65rem;
+  border-radius: 7px;
+  border: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-mini.clave {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.btn-mini.suspender {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.btn-mini.activar {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.texto-muted {
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+
+@media (max-width: 820px) {
+  .nuevo-equipo-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .equipo-card {
+    padding: 1rem 0.9rem;
+  }
+
+  .nuevo-equipo-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .campo-email {
+    grid-column: span 1;
+  }
+
+  .campo-eq input,
+  .campo-eq select {
+    font-size: 16px;
+  }
+
+  .tabla-equipo,
+  .tabla-equipo tbody,
+  .tabla-equipo tr,
+  .tabla-equipo td {
+    display: block;
+    width: 100%;
+  }
+
+  .tabla-equipo thead {
+    display: none;
+  }
+
+  .tabla-equipo tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .tabla-equipo tr {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    padding: 0.65rem 0.85rem;
+  }
+
+  .tabla-equipo td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: right;
+  }
+
+  .tabla-equipo td::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+  }
+
+  .tabla-equipo td.td-acciones {
+    border-bottom: none;
+    padding-top: 0.6rem;
+  }
+
+  .tabla-equipo td.td-acciones::before {
+    display: none;
+  }
+
+  .acciones-grupo {
+    width: 100%;
+  }
+
+  .btn-mini {
+    flex: 1;
+    padding: 0.52rem;
+  }
+}

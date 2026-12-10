@@ -12,8 +12,18 @@ import { HistorialVentasComponent } from '../historial-ventas/historial-ventas';
 import { ProductosComponent } from '../productos/productos';
 import { ClientesComponent } from '../clientes/clientes';
 import { ConfiguracionTallerComponent } from '../configuracion-taller/configuracion-taller';
+import { SuperAdminComponent } from '../super-admin/super-admin';
 
-type TabPanel = 'estadisticas' | 'ordenes' | 'nueva' | 'pos' | 'historial' | 'productos' | 'clientes' | 'config';
+export type TabPanel =
+  | 'estadisticas'
+  | 'ordenes'
+  | 'nueva'
+  | 'pos'
+  | 'historial'
+  | 'productos'
+  | 'clientes'
+  | 'config'
+  | 'super_admin';
 
 @Component({
   selector: 'app-dashboard',
@@ -28,7 +38,8 @@ type TabPanel = 'estadisticas' | 'ordenes' | 'nueva' | 'pos' | 'historial' | 'pr
     HistorialVentasComponent,
     ProductosComponent,
     ClientesComponent,
-    ConfiguracionTallerComponent
+    ConfiguracionTallerComponent,
+    SuperAdminComponent
   ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
@@ -44,7 +55,31 @@ export class DashboardComponent implements OnInit {
   panelAlertasAbierto = signal(false);
 
   ngOnInit() {
+    const rol = this.rolActual();
+    if (rol === 'cajero') {
+      this.tabActiva.set('pos');
+    } else if (rol === 'tecnico') {
+      this.tabActiva.set('ordenes');
+    } else {
+      this.tabActiva.set('estadisticas');
+    }
+
     this.verificarStockBajo(true);
+  }
+
+  rolActual(): string {
+    return String(this.auth.usuarioActual()?.rol || 'tecnico').toLowerCase();
+  }
+
+  puedeVerTab(tab: TabPanel): boolean {
+    const rol = this.rolActual();
+    if (rol === 'super_admin') return true;
+    if (rol === 'admin') return tab !== 'super_admin';
+    if (rol === 'cajero') {
+      return ['ordenes', 'nueva', 'pos', 'productos', 'clientes', 'historial'].includes(tab);
+    }
+    // tecnico
+    return ['ordenes', 'nueva', 'productos', 'clientes'].includes(tab);
   }
 
   verificarStockBajo(mostrarToast = false) {
@@ -63,6 +98,7 @@ export class DashboardComponent implements OnInit {
   }
 
   seleccionarTab(tab: TabPanel) {
+    if (!this.puedeVerTab(tab)) return;
     this.tabActiva.set(tab);
     this.panelAlertasAbierto.set(false);
     if (tab === 'estadisticas' || tab === 'productos') {

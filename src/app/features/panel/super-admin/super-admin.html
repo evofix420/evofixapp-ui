@@ -1,0 +1,135 @@
+<div class="sa-layout">
+  <!-- KPIs Globales -->
+  <div class="sa-kpis">
+    <div class="kpi-box">
+      <span>Talleres Registrados</span>
+      <strong>{{ talleres().length }}</strong>
+    </div>
+    <div class="kpi-box verde">
+      <span>Talleres Activos</span>
+      <strong>{{ totalActivos() }}</strong>
+    </div>
+    <div class="kpi-box azul">
+      <span>Órdenes Totales</span>
+      <strong>{{ totalOrdenesGlobal() }}</strong>
+    </div>
+    <div class="kpi-box morado">
+      <span>Tickets Emitidos</span>
+      <strong>{{ totalVentasGlobal() }}</strong>
+    </div>
+  </div>
+
+  <!-- Crear Nuevo Taller Cliente -->
+  <form class="sa-card" (ngSubmit)="registrarTaller()">
+    <h3>👑 Alta Rápida de Taller Cliente (SaaS)</h3>
+    <p class="sub">Crea el taller, su administrador y sus series NV01 / B001 / F001 en un solo paso.</p>
+
+    <div *ngIf="exito()" class="alerta-ok">✓ {{ exito() }}</div>
+    <div *ngIf="error()" class="alerta-err">⚠️ {{ error() }}</div>
+
+    <div class="sa-form-grid">
+      <div class="campo-sa">
+        <label>Nombre Comercial del Taller *</label>
+        <input type="text" [(ngModel)]="nuevoTaller.nombre_comercial" name="nombre_comercial" placeholder="Ej: TechFix Perú" required />
+      </div>
+
+      <div class="campo-sa">
+        <label>RUC (11 dígitos)</label>
+        <div class="ruc-row">
+          <input type="text" maxlength="11" inputmode="numeric" [(ngModel)]="nuevoTaller.ruc" name="ruc" placeholder="20601234567" />
+          <button type="button" class="btn-ruc" (click)="consultarRucNuevo()" [disabled]="consultandoRuc() || nuevoTaller.ruc.length !== 11">
+            {{ consultandoRuc() ? '...' : 'SUNAT' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="campo-sa">
+        <label>Teléfono / WhatsApp</label>
+        <input type="tel" [(ngModel)]="nuevoTaller.telefono" name="telefono" placeholder="966123456" />
+      </div>
+
+      <div class="campo-sa">
+        <label>Dirección</label>
+        <input type="text" [(ngModel)]="nuevoTaller.direccion" name="direccion" placeholder="Av. Mariscal Cáceres 450" />
+      </div>
+
+      <div class="campo-sa">
+        <label>Nombres del Dueño (Admin) *</label>
+        <input type="text" [(ngModel)]="nuevoTaller.admin_nombres" name="admin_nombres" placeholder="Carlos" required />
+      </div>
+
+      <div class="campo-sa">
+        <label>Apellidos del Dueño</label>
+        <input type="text" [(ngModel)]="nuevoTaller.admin_apellidos" name="admin_apellidos" placeholder="Quispe" />
+      </div>
+
+      <div class="campo-sa">
+        <label>Correo de Acceso Admin *</label>
+        <input type="email" [(ngModel)]="nuevoTaller.admin_email" name="admin_email" placeholder="dueno@taller.pe" required />
+      </div>
+
+      <div class="campo-sa">
+        <label>Contraseña Inicial *</label>
+        <input type="password" [(ngModel)]="nuevoTaller.admin_password" name="admin_password" placeholder="Mín. 6 caracteres" required />
+      </div>
+    </div>
+
+    <button type="submit" class="btn-crear-taller" [disabled]="creando()">
+      {{ creando() ? 'Creando taller...' : '⚡ Crear Taller y Activar Cuenta' }}
+    </button>
+  </form>
+
+  <!-- Listado de Talleres -->
+  <div class="sa-card">
+    <div class="lista-head">
+      <h3>🏢 Talleres en la Plataforma</h3>
+      <input
+        type="search"
+        class="buscador-sa"
+        [ngModel]="filtro()"
+        (ngModelChange)="filtro.set($event)"
+        placeholder="Buscar por taller, RUC o correo..."
+      />
+    </div>
+
+    <div class="talleres-grid">
+      <div class="taller-item" *ngFor="let t of talleresFiltrados()" [class.suspendido]="!t.activo">
+        <div class="taller-top">
+          <div>
+            <h4>{{ t.nombre_comercial }}</h4>
+            <small>RUC: {{ t.ruc || 'Sin RUC' }} · Tel: {{ t.telefono || '-' }}</small>
+          </div>
+          <span class="pill-estado" [class.activo]="t.activo">
+            {{ t.activo ? '● Activo' : '○ Suspendido' }}
+          </span>
+        </div>
+
+        <div class="taller-admin-info" *ngIf="t.admin">
+          <span>👤 <strong>{{ t.admin.nombre }}</strong></span>
+          <span>✉️ {{ t.admin.email }}</span>
+        </div>
+
+        <div class="taller-metricas">
+          <span>👥 {{ t.total_usuarios }} usuarios</span>
+          <span>📋 {{ t.total_ordenes }} órdenes</span>
+          <span>🧾 {{ t.total_ventas }} ventas</span>
+        </div>
+
+        <div class="taller-acciones">
+          <button type="button" class="btn-sa-clave" (click)="resetearClaveAdmin(t)">
+            🔑 Clave Admin
+          </button>
+          <button
+            type="button"
+            class="btn-sa-estado"
+            [class.suspender]="t.activo"
+            [disabled]="t.id === auth.usuarioActual()?.taller_id"
+            (click)="toggleTallerActivo(t)"
+          >
+            {{ t.id === auth.usuarioActual()?.taller_id ? 'Taller Principal' : (t.activo ? 'Suspender' : 'Activar') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

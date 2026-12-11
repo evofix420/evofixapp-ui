@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, OnChanges, OnInit, Output, inject, sign
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductosService } from '../../../core/services/productos.service';
+import { OrdenesService } from '../../../core/services/ordenes.service';
 import { VentasService } from '../../../core/services/ventas.service';
 import { ConsultasService } from '../../../core/services/consultas.service';
 import { NotificacionService } from '../../../core/services/notificacion.service';
@@ -17,6 +18,7 @@ import { TicketTermicoComponent } from '../../../shared/components/ticket-termic
 })
 export class PuntoVentaComponent implements OnInit, OnChanges {
   private productosService = inject(ProductosService);
+  private ordenesService = inject(OrdenesService);
   private ventasService = inject(VentasService);
   private consultasService = inject(ConsultasService);
   private notiService = inject(NotificacionService);
@@ -82,15 +84,73 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
 
   ngOnChanges() {
     if (this.ordenParaCobrar) {
-      this.ordenVinculada = this.ordenParaCobrar;
-      this.carrito.set([{
+      this.cargarOrdenParaCobro(this.ordenParaCobrar);
+    }
+  }
+
+  private cargarOrdenParaCobro(orden: any) {
+    const total = Number(orden.costo_total || 0);
+    const pagado = Number(orden.total_pagado || 0);
+
+    if (total > 0 && pagado >= total) {
+      const msg = `La orden ${orden.codigo_tracking} ya está cancelada al 100% (S/ ${total.toFixed(2)}).`;
+      this.mensajeError.set(msg);
+      this.notiService.mostrar('Orden ya pagada', msg, 'info', 4000);
+      return;
+    }
+
+    this.mensajeError.set('');
+    this.ordenVinculada = orden;
+    const equipoTexto = [orden.marca, orden.modelo].filter(Boolean).join(' ') || 'Equipo';
+
+    this.carrito.set([
+      {
         producto_id: null,
         stock_max: 999,
-        descripcion: `Reparación: ${this.ordenParaCobrar.modelo} (${this.ordenParaCobrar.codigo_tracking})`,
+        descripcion: `Reparación: ${equipoTexto} (${orden.codigo_tracking})`,
         cantidad: 1,
-        precio_unitario: Number(this.ordenParaCobrar.costo_total || 0)
-      }]);
-    }
+        precio_unitario: total
+      }
+    ]);
+  }
+
+  private extraerCodigoOrden(valor: string): string | null {
+    const match = (valor || '').trim().match(/\b(TRK-[A-Z0-9-]+)\b/i);
+    return match ? match[1].toUpperCase() : null;
+  }
+
+  private buscarYCargarOrdenPorQR(codigoTracking: string) {
+    this.mensajeError.set('');
+    this.ordenesService.listarOrdenes(codigoTracking, '').subscribe({
+      next: (res) => {
+        const lista = res?.ordenes || res?.data || (Array.isArray(res) ? res : []);
+        const orden =
+          lista.find((o: any) => String(o.codigo_tracking || '').toUpperCase() === codigoTracking) ||
+          lista[0];
+
+        if (!orden) {
+          const msg = `No se encontró ninguna orden con código "${codigoTracking}"`;
+          this.mensajeError.set(msg);
+          this.notiService.mostrar('Orden no encontrada', msg, 'info', 3500);
+          return;
+        }
+
+        this.cargarOrdenParaCobro(orden);
+        if (!this.mensajeError()) {
+          this.notiService.mostrar(
+            '📋 Orden cargada a caja',
+            `${orden.codigo_tracking} · Saldo: S/ ${this.montoACobrarAhora().toFixed(2)}`,
+            'success',
+            2800
+          );
+        }
+      },
+      error: (err) => {
+        const msg = err.error?.mensaje || `No se pudo consultar la orden ${codigoTracking}`;
+        this.mensajeError.set(msg);
+        this.notiService.mostrar('Error al buscar orden', msg, 'info', 3500);
+      }
+    });
   }
 
   cargarCatalogosAuxiliares() {
@@ -161,14 +221,24 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     const val = this.filtroProducto.trim();
     if (!val) return;
 
-    if (val.includes('|') || val.includes('/ticket/')) {
+    if (val.includes('|') || val.includes('/ticket/') || /^(NV|B|F)\d{2,3}-\d+$/i.test(val)) {
       this.buscarTicketPorQR(val);
       this.filtroProducto = '';
       this.filtrarCatalogo();
       return;
     }
 
-    const exacto = this.productosCatalogo().find(p => p.codigo_barras === val);
+    const tracking = this.extraerCodigoOrden(val);
+    if (tracking) {
+      this.buscarYCargarOrdenPorQR(tracking);
+      this.filtroProducto = '';
+      this.filtrarCatalogo();
+      return;
+    }
+
+    const exacto = this.productosCatalogo().find(
+      p => p.codigo_barras === val || (p.sku && p.sku.toLowerCase() === val.toLowerCase())
+    );
     if (exacto) {
       this.agregarProductoAlCarrito(exacto);
       this.filtroProducto = '';
@@ -180,12 +250,12 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     }
   }
 
- escanearYAgregar(codigo: string) {
+  escanearYAgregar(codigo: string) {
     this.mensajeError.set('');
     const limpio = (codigo || '').trim();
     if (!limpio) return;
 
-    // 1. Si es QR de comprobante (SUNAT con pipes, URL /ticket/ o serie NV01/B001/F001)
+    // 1. QR de comprobante (SUNAT con pipes, URL /ticket/ o serie NV01/B001/F001)
     if (
       limpio.includes('|') ||
       limpio.includes('/ticket/') ||
@@ -195,15 +265,14 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
       return;
     }
 
-    // 2. Si es QR de orden de seguimiento (TRK-...)
-    if (/^TRK-/i.test(limpio)) {
-      const msg = `Código de orden ${limpio}: cóbralo desde "Órdenes y Escáner QR" → Cobrar`;
-      this.mensajeError.set(msg);
-      this.notiService.mostrar('Orden de Servicio Detectada', msg, 'info', 4500);
+    // 2. QR de orden de servicio (TRK-... o enlace de seguimiento)
+    const tracking = this.extraerCodigoOrden(limpio);
+    if (tracking) {
+      this.buscarYCargarOrdenPorQR(tracking);
       return;
     }
 
-    // 3. Buscar primero en el catálogo ya cargado en memoria (código de barras o SKU)
+    // 3. Coincidencia inmediata en catálogo cargado (código de barras o SKU)
     const q = limpio.toLowerCase();
     const enMemoria = this.productosCatalogo().find(
       p =>
@@ -219,7 +288,7 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
       return;
     }
 
-    // 4. Consultar al backend por código de barras
+    // 4. Consulta al backend por código de barras
     this.productosService.buscarPorBarras(limpio).subscribe({
       next: (res) => {
         if (res?.producto) {

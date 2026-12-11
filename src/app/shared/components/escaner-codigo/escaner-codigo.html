@@ -4,17 +4,29 @@
       {{ activo() ? '✖ Cerrar Escáner' : '📷 Escanear QR / Código de Barras' }}
     </button>
 
-    <select *ngIf="activo() && camaras().length > 1" (change)="seleccionarCamara($event)" class="select-cam">
-      <option *ngFor="let cam of camaras()" [value]="cam.deviceId">
-        {{ cam.label || 'Cámara' }}
+    <select
+      *ngIf="activo() && camaras().length > 1"
+      [value]="camaraSeleccionada()?.deviceId || ''"
+      (change)="seleccionarCamara($event)"
+      class="select-cam"
+    >
+      <option
+        *ngFor="let cam of camaras(); let i = index"
+        [value]="cam.deviceId"
+        [selected]="cam.deviceId === camaraSeleccionada()?.deviceId"
+      >
+        {{ cam.label || 'Cámara ' + (i + 1) }}
       </option>
     </select>
   </div>
 
   <div class="visor-scanner" *ngIf="activo()">
     <zxing-scanner
-      [device]="camaraSeleccionada"
+      [device]="camaraSeleccionada()"
       [formats]="formatosPermitidos"
+      [videoConstraints]="videoConstraints"
+      [tryHarder]="true"
+      [timeBetweenScans]="200"
       (camerasFound)="onCamarasEncontradas($event)"
       (scanSuccess)="onCodigoLeido($event)"
       (permissionResponse)="onPermiso($event)"

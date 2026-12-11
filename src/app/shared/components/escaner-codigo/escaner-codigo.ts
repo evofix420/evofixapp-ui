@@ -17,15 +17,24 @@ export class EscanerCodigoComponent {
   activo = signal(false);
   sinPermiso = signal(false);
   camaras = signal<MediaDeviceInfo[]>([]);
-  camaraSeleccionada: MediaDeviceInfo | undefined;
+  camaraSeleccionada = signal<MediaDeviceInfo | undefined>(undefined);
 
-  formatosPermitidos = [
+  formatosPermitidos: BarcodeFormat[] = [
     BarcodeFormat.QR_CODE,
+    BarcodeFormat.DATA_MATRIX,
     BarcodeFormat.EAN_13,
     BarcodeFormat.EAN_8,
     BarcodeFormat.CODE_128,
-    BarcodeFormat.CODE_39
+    BarcodeFormat.CODE_39,
+    BarcodeFormat.UPC_A,
+    BarcodeFormat.UPC_E
   ];
+
+  videoConstraints: MediaTrackConstraints = {
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+    advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet]
+  };
 
   private ultimoCodigo = '';
   private ultimoTiempo = 0;
@@ -37,14 +46,34 @@ export class EscanerCodigoComponent {
 
   onCamarasEncontradas(devices: MediaDeviceInfo[]) {
     this.camaras.set(devices);
-    // Preferir cámara trasera en celulares
-    const trasera = devices.find(d => /back|rear|environment/i.test(d.label));
-    this.camaraSeleccionada = trasera || devices[0];
+    if (!devices.length) return;
+
+    const actual = this.camaraSeleccionada();
+    if (actual && devices.some(d => d.deviceId === actual.deviceId)) {
+      return;
+    }
+
+    // Descartar cámaras frontales (camera 1, facing front)
+    const noFrontales = devices.filter(
+      d => !/front|frontal|delantera|selfie|user/i.test(d.label)
+    );
+
+    // Priorizar cámara trasera principal (camera 0, facing back) con autoenfoque
+    const traseraPrincipal =
+      noFrontales.find(d => /camera\s*0|0,\s*facing\s*back/i.test(d.label)) ||
+      noFrontales.find(d => /back|rear|trasera|posterior|environment/i.test(d.label)) ||
+      noFrontales[0] ||
+      devices[0];
+
+    this.camaraSeleccionada.set(traseraPrincipal);
   }
 
   seleccionarCamara(event: Event) {
     const id = (event.target as HTMLSelectElement).value;
-    this.camaraSeleccionada = this.camaras().find(c => c.deviceId === id);
+    const encontrada = this.camaras().find(c => c.deviceId === id);
+    if (encontrada) {
+      this.camaraSeleccionada.set(encontrada);
+    }
   }
 
   onPermiso(tienePermiso: boolean) {
@@ -52,17 +81,23 @@ export class EscanerCodigoComponent {
   }
 
   onCodigoLeido(codigo: string) {
-    const ahora = Date.now();
-    // Evitar lecturas duplicadas en menos de 1.5 segundos
-    if (codigo === this.ultimoCodigo && ahora - this.ultimoTiempo < 1500) return;
+    const raw = (codigo || '').trim();
+    if (!raw) return;
 
-    this.ultimoCodigo = codigo;
+    const ahora = Date.now();
+    if (raw === this.ultimoCodigo && ahora - this.ultimoTiempo < 1500) return;
+
+    this.ultimoCodigo = raw;
     this.ultimoTiempo = ahora;
 
-    // Si es una URL de consulta QR (ej: http://.../consulta/TRK-A1B2C3), extraer solo el código
-    const limpio = codigo.includes('/consulta/')
-      ? codigo.split('/consulta/').pop() || codigo
-      : codigo;
+    // Extraer código si el QR contiene URL (ej: .../consulta/TRK-A1B2C3 o .../seguimiento/TRK-A1B2C3)
+    let limpio = raw;
+    if (/^https?:\/\//i.test(raw) && raw.includes('/')) {
+      const ultimoSegmento = raw.split('/').filter(Boolean).pop();
+      if (ultimoSegmento) {
+        limpio = ultimoSegmento;
+      }
+    }
 
     this.codigoDetectado.emit(limpio.trim());
 

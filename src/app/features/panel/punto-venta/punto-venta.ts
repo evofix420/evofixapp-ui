@@ -180,18 +180,64 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     }
   }
 
-  escanearYAgregar(codigo: string) {
+ escanearYAgregar(codigo: string) {
     this.mensajeError.set('');
-    const limpio = codigo.trim();
+    const limpio = (codigo || '').trim();
+    if (!limpio) return;
 
-    if (limpio.includes('|') || limpio.includes('/ticket/')) {
+    // 1. Si es QR de comprobante (SUNAT con pipes, URL /ticket/ o serie NV01/B001/F001)
+    if (
+      limpio.includes('|') ||
+      limpio.includes('/ticket/') ||
+      /^(NV|B|F)\d{2,3}-\d+$/i.test(limpio)
+    ) {
       this.buscarTicketPorQR(limpio);
       return;
     }
 
+    // 2. Si es QR de orden de seguimiento (TRK-...)
+    if (/^TRK-/i.test(limpio)) {
+      const msg = `Código de orden ${limpio}: cóbralo desde "Órdenes y Escáner QR" → Cobrar`;
+      this.mensajeError.set(msg);
+      this.notiService.mostrar('Orden de Servicio Detectada', msg, 'info', 4500);
+      return;
+    }
+
+    // 3. Buscar primero en el catálogo ya cargado en memoria (código de barras o SKU)
+    const q = limpio.toLowerCase();
+    const enMemoria = this.productosCatalogo().find(
+      p =>
+        (p.codigo_barras && String(p.codigo_barras).trim().toLowerCase() === q) ||
+        (p.sku && String(p.sku).trim().toLowerCase() === q)
+    );
+
+    if (enMemoria) {
+      this.agregarProductoAlCarrito(enMemoria);
+      if (!this.mensajeError()) {
+        this.notiService.mostrar('✅ Agregado al carrito', enMemoria.nombre, 'success', 2000);
+      }
+      return;
+    }
+
+    // 4. Consultar al backend por código de barras
     this.productosService.buscarPorBarras(limpio).subscribe({
-      next: (res) => this.agregarProductoAlCarrito(res.producto),
-      error: (err) => this.mensajeError.set(err.error?.mensaje || 'Producto no encontrado')
+      next: (res) => {
+        if (res?.producto) {
+          this.agregarProductoAlCarrito(res.producto);
+          if (!this.mensajeError()) {
+            this.notiService.mostrar('✅ Agregado al carrito', res.producto.nombre, 'success', 2000);
+          }
+        } else {
+          const msg = `No se encontró producto con código "${limpio}"`;
+          this.mensajeError.set(msg);
+          this.notiService.mostrar('Código no encontrado', msg, 'info', 3500);
+        }
+      },
+      error: (err) => {
+        const msg = err.error?.mensaje || `No se encontró producto con código "${limpio}"`;
+        this.mensajeError.set(msg);
+        this.notiService.mostrar('Código no encontrado', msg, 'info', 3500);
+      }
     });
   }
 

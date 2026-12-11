@@ -2,7 +2,6 @@
   <!-- COLUMNA IZQUIERDA: CATÁLOGO, ESCÁNER Y SERVICIO RÁPIDO -->
   <div class="pos-izquierda">
     <div class="top-tools">
-      <app-escaner-codigo [cerrarAlLeer]="false" (codigoDetectado)="escanearYAgregar($event)"></app-escaner-codigo>
       <div class="top-actions-right">
         <button type="button" class="btn-verificar-qr" (click)="abrirVerificadorQR()">
           🧾 Verificar / Reimprimir QR
@@ -11,6 +10,14 @@
           + Nuevo Repuesto
         </button>
       </div>
+    </div>
+
+    <!-- Escáner a ancho completo para celular -->
+    <div class="escaner-pos-box" *ngIf="!modalVerificarQR()">
+      <app-escaner-codigo
+        [cerrarAlLeer]="false"
+        (codigoDetectado)="escanearYAgregar($event)"
+      ></app-escaner-codigo>
     </div>
 
     <!-- Buscador por nombre, SKU o pistola láser -->

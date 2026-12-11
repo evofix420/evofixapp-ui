@@ -90,9 +90,9 @@ export class EscanerCodigoComponent {
     this.ultimoCodigo = raw;
     this.ultimoTiempo = ahora;
 
-    // Extraer código si el QR contiene URL (ej: .../consulta/TRK-A1B2C3 o .../seguimiento/TRK-A1B2C3)
+    // Extrae el código solo si es URL de seguimiento de orden; conserva URLs de /ticket/ y QR SUNAT
     let limpio = raw;
-    if (/^https?:\/\//i.test(raw) && raw.includes('/')) {
+    if (/\/(consulta|seguimiento)\//i.test(raw)) {
       const ultimoSegmento = raw.split('/').filter(Boolean).pop();
       if (ultimoSegmento) {
         limpio = ultimoSegmento;

@@ -1,29 +1,34 @@
 <div class="ordenes-container">
-  <!-- Barra superior: Pestañas Activas vs Finalizadas/Pagadas + Escáner QR -->
-  <div class="ordenes-topbar">
-    <div class="tabs-estado">
+  <!-- Notificación rápida -->
+  <div *ngIf="aviso() as msg" class="toast-orden" [class.toast-info]="msg.tipo === 'info'">
+    {{ msg.texto }}
+  </div>
+
+  <!-- Cabecera: Pestañas Activas vs Finalizadas/Pagadas + Escáner QR -->
+  <div class="ordenes-header-bar">
+    <div class="tabs-ordenes">
       <button
         type="button"
-        class="tab-btn"
+        class="tab-orden-btn"
         [class.activa]="vistaActual() === 'activas'"
         (click)="cambiarVista('activas')"
       >
         🔧 En Taller / Activas
-        <span class="contador">{{ ordenesActivas().length }}</span>
+        <span class="tab-badge">{{ ordenesActivas().length }}</span>
       </button>
 
       <button
         type="button"
-        class="tab-btn"
+        class="tab-orden-btn"
         [class.activa]="vistaActual() === 'finalizadas'"
         (click)="cambiarVista('finalizadas')"
       >
         ✅ Finalizadas / Pagadas
-        <span class="contador">{{ ordenesFinalizadasOPagadas().length }}</span>
+        <span class="tab-badge">{{ ordenesFinalizadas().length }}</span>
       </button>
     </div>
 
-    <div class="escaner-orden-box">
+    <div class="escaner-orden-wrap">
       <app-escaner-codigo
         [cerrarAlLeer]="true"
         (codigoDetectado)="onQrOrdenEscaneado($event)"
@@ -31,133 +36,162 @@
     </div>
   </div>
 
-  <!-- Buscador y filtro -->
+  <!-- Barra de búsqueda y filtros -->
   <div class="filtros-bar">
     <input
       type="text"
-      [ngModel]="busqueda()"
-      (ngModelChange)="busqueda.set($event)"
+      [ngModel]="buscar()"
+      (ngModelChange)="buscar.set($event)"
       placeholder="🔍 Buscar por código TRK, cliente, modelo o IMEI..."
       class="input-buscar"
     />
 
     <select
-      *ngIf="vistaActual() === 'activas'"
-      [ngModel]="filtroEstado()"
-      (ngModelChange)="filtroEstado.set($event)"
+      [ngModel]="estadoFiltro()"
+      (ngModelChange)="estadoFiltro.set($event)"
       class="select-estado"
     >
-      <option value="">Todos los estados activos</option>
-      <option value="recibido">📥 Recibido</option>
-      <option value="en_diagnostico">🔎 En Diagnóstico</option>
-      <option value="en_reparacion">🛠️ En Reparación</option>
-      <option value="esperando_repuesto">⏳ Esperando Repuesto</option>
-      <option value="listo">✅ Listo para Entrega</option>
+      <option value="">Todos los estados</option>
+      <option *ngFor="let est of estados" [value]="est.valor">{{ est.label }}</option>
     </select>
 
     <button
-      *ngIf="busqueda() || filtroEstado()"
+      *ngIf="buscar() || estadoFiltro()"
       type="button"
-      class="btn-limpiar-filtro"
-      (click)="busqueda.set(''); filtroEstado.set('')"
+      class="btn-buscar"
+      (click)="buscar.set(''); estadoFiltro.set('')"
     >
       Limpiar
     </button>
   </div>
 
-  <!-- Listado de tarjetas -->
+  <div *ngIf="error()" class="error-msg">{{ error() }}</div>
   <div *ngIf="cargando()" class="estado-vacio">Cargando órdenes...</div>
 
   <div *ngIf="!cargando() && ordenesVisibles().length === 0" class="estado-vacio">
     {{
       vistaActual() === 'activas'
-        ? 'No hay órdenes pendientes en esta vista.'
-        : 'No hay órdenes finalizadas o pagadas que coincidan.'
+        ? 'No hay órdenes pendientes en taller.'
+        : 'No se encontraron órdenes finalizadas o pagadas.'
     }}
   </div>
 
-  <div class="ordenes-grid" *ngIf="!cargando() && ordenesVisibles().length > 0">
+  <!-- Lista de órdenes -->
+  <div class="grid-ordenes" *ngIf="!cargando() && ordenesVisibles().length > 0">
     <div
-      class="orden-card"
+      class="orden-item"
       *ngFor="let orden of ordenesVisibles()"
-      [class.orden-pagada]="esPagada(orden)"
-      (click)="abrirDetalle(orden)"
+      [class.orden-cancelada-ok]="esPagada(orden)"
     >
-      <div class="card-top">
-        <span class="tracking-badge">{{ orden.codigo_tracking }}</span>
-        <span class="estado-pill" [attr.data-estado]="orden.estado">
-          {{ orden.estado | uppercase }}
-        </span>
-      </div>
-
-      <div class="equipo-titulo">
-        {{ orden.marca }} {{ orden.modelo }}
-      </div>
-      <div class="cliente-sub">
-        👤 {{ obtenerNombreCliente(orden) }}
-      </div>
-      <p class="falla-txt" *ngIf="orden.falla_reportada">
-        {{ orden.falla_reportada }}
-      </p>
-
-      <div class="montos-row">
+      <div class="orden-top">
         <div>
-          <small>Total:</small>
-          <strong>S/ {{ orden.costo_total | number:'1.2-2' }}</strong>
+          <span class="codigo-tracking">{{ orden.codigo_tracking || '#' + orden.id }}</span>
+          <h4 class="equipo-titulo">{{ orden.modelo }}</h4>
+          <small class="equipo-imei" *ngIf="orden.serie_imei">IMEI/Serie: {{ orden.serie_imei }}</small>
         </div>
-        <div>
-          <small>Pagado:</small>
-          <strong class="txt-verde">S/ {{ orden.total_pagado | number:'1.2-2' }}</strong>
-        </div>
-        <div>
-          <small>Saldo:</small>
-          <strong [class.txt-rojo]="saldoPendiente(orden) > 0">
-            S/ {{ saldoPendiente(orden) | number:'1.2-2' }}
-          </strong>
-        </div>
-      </div>
 
-      <div class="card-acciones">
-        <button
-          *ngIf="saldoPendiente(orden) > 0"
-          type="button"
-          class="btn-cobrar"
-          (click)="irACobrar(orden, $event)"
+        <select
+          class="badge-estado"
+          [ngClass]="'est-' + (orden.estado || 'recibido')"
+          [ngModel]="orden.estado || 'recibido'"
+          (ngModelChange)="cambiarEstado(orden, $event)"
+          [disabled]="actualizandoId() === orden.id"
         >
-          💳 Cobrar Saldo
+          <option *ngFor="let est of estados" [value]="est.valor">{{ est.label }}</option>
+        </select>
+      </div>
+
+      <div class="orden-info">
+        <p><strong>Cliente:</strong> {{ obtenerNombreCliente(orden) }}</p>
+        <p *ngIf="obtenerTelefonoCliente(orden)">
+          <strong>Teléfono:</strong> {{ obtenerTelefonoCliente(orden) }}
+        </p>
+        <p><strong>Falla:</strong> {{ orden.falla_reportada || '—' }}</p>
+      </div>
+
+      <div class="orden-montos">
+        <span>Total: <strong>S/ {{ orden.costo_total || 0 | number:'1.2-2' }}</strong></span>
+        <span>Adelanto: <strong>S/ {{ obtenerPagado(orden) | number:'1.2-2' }}</strong></span>
+        <span class="saldo">Saldo: <strong>S/ {{ obtenerSaldo(orden) | number:'1.2-2' }}</strong></span>
+      </div>
+
+      <div class="orden-acciones">
+        <button type="button" class="btn-detalle" (click)="abrirDetalle(orden)">
+          📸 Estado / Fotos
+          <span class="pill-count" *ngIf="obtenerFotos(orden).length">
+            {{ obtenerFotos(orden).length }}
+          </span>
         </button>
 
-        <span *ngIf="esPagada(orden)" class="badge-cancelado">
+        <button
+          *ngIf="obtenerSaldo(orden) > 0"
+          type="button"
+          class="btn-cobrar"
+          (click)="irACobrar(orden)"
+        >
+          💵 Cobrar
+        </button>
+
+        <span *ngIf="esPagada(orden)" class="badge-pagado">
           ✓ PAGADO
         </span>
+      </div>
 
-        <!-- Botón para retirar de la lista activa si ya está pagada o finalizada -->
+      <!-- Acciones rápidas de mostrador + Retirar / Eliminar cuando está pagada o finalizada -->
+      <div class="acciones-mostrador">
+        <button
+          type="button"
+          class="btn-mostrador btn-wsp-sm"
+          (click)="enviarWhatsAppEstado(orden)"
+          title="Enviar estado por WhatsApp"
+        >
+          💬 {{ orden.estado === 'listo' ? 'Avisar Listo' : 'WhatsApp' }}
+        </button>
+
+        <button
+          type="button"
+          class="btn-mostrador btn-ticket-sm"
+          (click)="reimprimirTicket(orden)"
+          title="Reimprimir ticket térmico con QR"
+        >
+          🖨️ Ticket
+        </button>
+
+        <button
+          type="button"
+          class="btn-mostrador btn-sticker-sm"
+          (click)="imprimirEtiquetaEquipo(orden)"
+          title="Imprimir etiqueta adhesiva 50x25mm"
+        >
+          🏷️ Etiqueta
+        </button>
+
         <button
           *ngIf="vistaActual() === 'activas' && (esPagada(orden) || esFinalizada(orden))"
           type="button"
-          class="btn-archivar"
-          (click)="quitarDeListaActiva(orden, $event)"
+          class="btn-mostrador btn-quitar-lista"
+          (click)="quitarDeListaActiva(orden)"
           title="Quitar de la lista activa"
         >
-          ✓ Quitar de lista
+          ✓ Quitar
         </button>
 
-        <!-- En pestaña Finalizadas/Pagadas: restaurar o eliminar -->
         <button
           *ngIf="vistaActual() === 'finalizadas' && !esFinalizada(orden)"
           type="button"
-          class="btn-restaurar"
-          (click)="restaurarAListaActiva(orden, $event)"
+          class="btn-mostrador btn-restaurar-sm"
+          (click)="restaurarAListaActiva(orden)"
+          title="Devolver a lista activa"
         >
           ↩️ Activar
         </button>
 
         <button
-          *ngIf="(esPagada(orden) || esFinalizada(orden)) && authService.tieneRol('super_admin', 'admin')"
+          *ngIf="(esPagada(orden) || esFinalizada(orden)) && puedeEliminarOrden()"
           type="button"
-          class="btn-eliminar-orden"
-          (click)="eliminarOrdenDefinitiva(orden, $event)"
-          title="Eliminar orden"
+          class="btn-mostrador btn-eliminar-sm"
+          (click)="eliminarOrden(orden)"
+          title="Eliminar orden finalizada o pagada"
         >
           🗑️
         </button>
@@ -166,48 +200,138 @@
   </div>
 </div>
 
-<!-- MODAL DETALLE Y ACTUALIZACIÓN DE ESTADO -->
-<div class="modal-overlay" *ngIf="ordenSeleccionada() as sel">
-  <div class="modal-card">
+<!-- Modal de Detalle: Patrón, Actualización de Estado y Fotos de Avance -->
+<div class="modal-backdrop" *ngIf="ordenDetalle() as orden" (click)="cerrarDetalle()">
+  <div class="modal-detalle" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h4>Orden {{ sel.codigo_tracking }} · {{ sel.marca }} {{ sel.modelo }}</h4>
-      <button type="button" class="btn-x" (click)="ordenSeleccionada.set(null)">✕</button>
+      <div>
+        <h4>Orden {{ orden.codigo_tracking || '#' + orden.id }}</h4>
+        <small>{{ orden.modelo }} — {{ orden.serie_imei || 'Sin IMEI' }}</small>
+      </div>
+      <button type="button" class="btn-cerrar" (click)="cerrarDetalle()">✕</button>
     </div>
 
-    <div class="campo">
-      <label>Estado de reparación</label>
-      <select [(ngModel)]="nuevoEstado">
-        <option value="recibido">Recibido</option>
-        <option value="en_diagnostico">En Diagnóstico</option>
-        <option value="en_reparacion">En Reparación</option>
-        <option value="esperando_repuesto">Esperando Repuesto</option>
-        <option value="listo">Listo para Entrega</option>
-        <option value="entregado">Entregado / Finalizado</option>
-      </select>
-    </div>
+    <div class="modal-body">
+      <div class="bloque-info">
+        <p><strong>Cliente:</strong> {{ obtenerNombreCliente(orden) }}</p>
+        <p><strong>Falla reportada:</strong> {{ orden.falla_reportada || '—' }}</p>
+        <p *ngIf="orden.accesorios_dejados">
+          <strong>Accesorios / Obs.:</strong> {{ orden.accesorios_dejados }}
+        </p>
+      </div>
 
-    <div class="campo">
-      <label>Costo Total (S/)</label>
-      <input type="number" step="0.50" min="0" [(ngModel)]="costoFinalEdit" />
-    </div>
+      <!-- Actualizar Estado, Diagnóstico, Solución y Subir Fotos de Avance -->
+      <div class="bloque-avance">
+        <span class="label-sec">🛠️ Actualizar Estado y Fotos de Avance</span>
 
-    <div class="campo">
-      <label>Diagnóstico / Notas técnicas</label>
-      <textarea rows="3" [(ngModel)]="notasTecnico"></textarea>
-    </div>
+        <div class="grid-avance-2">
+          <div class="campo-avance">
+            <label>Estado de la orden</label>
+            <select [(ngModel)]="estadoEdit">
+              <option *ngFor="let est of estados" [value]="est.valor">{{ est.label }}</option>
+            </select>
+          </div>
 
-    <div class="modal-footer">
-      <button
-        type="button"
-        class="btn-guardar"
-        [disabled]="guardandoEstado()"
-        (click)="guardarCambioEstado()"
-      >
-        {{ guardandoEstado() ? 'Guardando...' : '💾 Guardar Cambios' }}
-      </button>
-      <button type="button" class="btn-cancelar" (click)="ordenSeleccionada.set(null)">
-        Cerrar
-      </button>
+          <div class="campo-avance">
+            <label>Costo Total (S/)</label>
+            <input type="number" step="0.50" min="0" [(ngModel)]="costoTotalEdit" />
+          </div>
+        </div>
+
+        <div class="campo-avance">
+          <label>Diagnóstico técnico</label>
+          <textarea
+            rows="2"
+            [(ngModel)]="diagnosticoEdit"
+            placeholder="Ej: Corto en línea principal / Módulo de pantalla dañado..."
+          ></textarea>
+        </div>
+
+        <div class="campo-avance">
+          <label>Solución aplicada / Avance del trabajo</label>
+          <textarea
+            rows="2"
+            [(ngModel)]="solucionEdit"
+            placeholder="Ej: Reconstrucción de pista, cambio de pantalla original y pruebas..."
+          ></textarea>
+        </div>
+
+        <div class="campo-avance">
+          <label class="btn-subir-fotos">
+            📷 Agregar Fotos del Avance (máx. 5)
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              (change)="onFotosAvanceSeleccionadas($event)"
+            />
+          </label>
+
+          <div class="preview-avance-grid" *ngIf="previewsAvance().length > 0">
+            <div class="preview-avance-item" *ngFor="let src of previewsAvance(); let i = index">
+              <img [src]="src" alt="Vista previa avance" />
+              <button type="button" (click)="quitarFotoAvancePreview(i)">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn-guardar-avance"
+          [disabled]="guardandoAvance()"
+          (click)="guardarAvanceOrden()"
+        >
+          {{ guardandoAvance() ? 'Subiendo avance y fotos...' : '💾 Guardar Estado y Fotos de Avance' }}
+        </button>
+      </div>
+
+      <!-- Seguridad: PIN y Patrón en solo lectura -->
+      <div class="bloque-seguridad">
+        <div>
+          <span class="label-sec">PIN / Contraseña</span>
+          <p class="valor-pin">{{ orden.clave_patron || orden.clave_equipo || 'Sin clave registrada' }}</p>
+        </div>
+
+        <div class="patron-box">
+          <span class="label-sec">Patrón de Desbloqueo</span>
+          <app-patron-desbloqueo
+            *ngIf="orden.patron_desbloqueo; else sinPatron"
+            [patron]="orden.patron_desbloqueo"
+            [soloLectura]="true"
+          ></app-patron-desbloqueo>
+          <ng-template #sinPatron>
+            <p class="texto-vacio">No registrado</p>
+          </ng-template>
+        </div>
+      </div>
+
+      <!-- Galería de Evidencia Fotográfica (Recepción + Avance) -->
+      <div class="bloque-fotos">
+        <span class="label-sec">
+          Evidencia Fotográfica ({{ obtenerFotos(orden).length }})
+        </span>
+
+        <div class="grid-evidencias" *ngIf="obtenerFotos(orden).length > 0; else sinFotos">
+          <div
+            class="thumb-evidencia"
+            *ngFor="let url of obtenerFotos(orden)"
+            (click)="fotoAmpliada.set(url)"
+          >
+            <img [src]="url" alt="Evidencia del equipo" loading="lazy" />
+          </div>
+        </div>
+
+        <ng-template #sinFotos>
+          <p class="texto-vacio">No se adjuntaron fotos aún.</p>
+        </ng-template>
+      </div>
     </div>
   </div>
+</div>
+
+<!-- Lightbox para ver la foto a pantalla completa -->
+<div class="lightbox-backdrop" *ngIf="fotoAmpliada() as foto" (click)="fotoAmpliada.set(null)">
+  <button type="button" class="lightbox-cerrar" (click)="fotoAmpliada.set(null)">✕</button>
+  <img [src]="foto" alt="Evidencia ampliada" (click)="$event.stopPropagation()" />
 </div>

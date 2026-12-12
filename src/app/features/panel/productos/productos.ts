@@ -36,7 +36,7 @@ export class ProductosComponent implements OnInit {
     precio_compra: 0,
     precio_venta: 0,
     stock: 0,
-    stock_minimo: 2
+    stock_minimo: 3
   };
 
   ngOnInit() {
@@ -57,7 +57,7 @@ export class ProductosComponent implements OnInit {
 
   cargarProductos() {
     this.cargando.set(true);
-    this.productosService.listar(this.busqueda).subscribe({
+    this.productosService.listar(this.busqueda.trim()).subscribe({
       next: (res) => {
         this.productos.set(res.productos || []);
         this.cargando.set(false);
@@ -67,7 +67,7 @@ export class ProductosComponent implements OnInit {
   }
 
   onCodigoEscaneadoBusqueda(codigo: string) {
-    this.busqueda = codigo;
+    this.busqueda = (codigo || '').trim();
     this.cargarProductos();
   }
 
@@ -84,7 +84,7 @@ export class ProductosComponent implements OnInit {
       precio_compra: 0,
       precio_venta: 0,
       stock: 1,
-      stock_minimo: 2
+      stock_minimo: 3
     };
     this.modalAbierto.set(true);
   }
@@ -101,8 +101,11 @@ export class ProductosComponent implements OnInit {
       descripcion: prod.descripcion || '',
       precio_compra: Number(prod.precio_compra || 0),
       precio_venta: Number(prod.precio_venta || 0),
-      stock: Number(prod.stock ?? 0),
-      stock_minimo: prod.stock_minimo !== undefined && prod.stock_minimo !== null ? Number(prod.stock_minimo) : 2
+      stock: Math.max(0, Math.floor(Number(prod.stock ?? 0))),
+      stock_minimo:
+        prod.stock_minimo !== undefined && prod.stock_minimo !== null
+          ? Math.max(0, Math.floor(Number(prod.stock_minimo)))
+          : 3
     };
     this.modalAbierto.set(true);
   }
@@ -154,7 +157,7 @@ export class ProductosComponent implements OnInit {
   }
 
   guardar() {
-    if (!this.form.nombre.trim() || this.form.precio_venta <= 0) {
+    if (!this.form.nombre.trim() || Number(this.form.precio_venta) <= 0) {
       this.errorModal.set('El nombre y un precio de venta mayor a 0 son obligatorios.');
       return;
     }
@@ -162,10 +165,22 @@ export class ProductosComponent implements OnInit {
     this.guardando.set(true);
     this.errorModal.set('');
 
+    const payload = {
+      ...this.form,
+      nombre: this.form.nombre.trim(),
+      codigo_barras: (this.form.codigo_barras || '').trim(),
+      sku: (this.form.sku || '').trim(),
+      descripcion: (this.form.descripcion || '').trim(),
+      precio_compra: Math.max(0, Number(this.form.precio_compra || 0)),
+      precio_venta: Math.max(0, Number(this.form.precio_venta || 0)),
+      stock: Math.max(0, Math.floor(Number(this.form.stock ?? 0))),
+      stock_minimo: Math.max(0, Math.floor(Number(this.form.stock_minimo ?? 3)))
+    };
+
     const id = this.editandoId();
     const peticion = id
-      ? this.productosService.actualizar(id, this.form)
-      : this.productosService.crear(this.form);
+      ? this.productosService.actualizar(id, payload)
+      : this.productosService.crear(payload);
 
     peticion.subscribe({
       next: () => {

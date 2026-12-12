@@ -60,6 +60,8 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
   buscandoTicketQR = signal(false);
   errorTicketQR = signal('');
 
+  private consultaScannerActiva = false;
+
   // Modal nuevo producto completo
   modalProducto = signal(false);
   guardandoProducto = signal(false);
@@ -74,7 +76,7 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     precio_compra: 0,
     precio_venta: 0,
     stock: 1,
-    stock_minimo: 2
+    stock_minimo: 3
   };
 
   ngOnInit() {
@@ -120,9 +122,13 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
   }
 
   private buscarYCargarOrdenPorQR(codigoTracking: string) {
+    if (this.consultaScannerActiva) return;
+    this.consultaScannerActiva = true;
     this.mensajeError.set('');
+
     this.ordenesService.listarOrdenes(codigoTracking, '').subscribe({
       next: (res) => {
+        this.consultaScannerActiva = false;
         const lista = res?.ordenes || res?.data || (Array.isArray(res) ? res : []);
         const orden =
           lista.find((o: any) => String(o.codigo_tracking || '').toUpperCase() === codigoTracking) ||
@@ -146,6 +152,7 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
         }
       },
       error: (err) => {
+        this.consultaScannerActiva = false;
         const msg = err.error?.mensaje || `No se pudo consultar la orden ${codigoTracking}`;
         this.mensajeError.set(msg);
         this.notiService.mostrar('Error al buscar orden', msg, 'info', 3500);
@@ -283,18 +290,22 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     if (enMemoria) {
       this.agregarProductoAlCarrito(enMemoria);
       if (!this.mensajeError()) {
-        this.notiService.mostrar('✅ Agregado al carrito', enMemoria.nombre, 'success', 2000);
+        this.notiService.mostrar('✅ Agregado (+1)', enMemoria.nombre, 'success', 2000);
       }
       return;
     }
 
-    // 4. Consulta al backend por código de barras
+    // 4. Consulta al backend por código de barras (bloqueada si ya hay una en curso)
+    if (this.consultaScannerActiva) return;
+    this.consultaScannerActiva = true;
+
     this.productosService.buscarPorBarras(limpio).subscribe({
       next: (res) => {
+        this.consultaScannerActiva = false;
         if (res?.producto) {
           this.agregarProductoAlCarrito(res.producto);
           if (!this.mensajeError()) {
-            this.notiService.mostrar('✅ Agregado al carrito', res.producto.nombre, 'success', 2000);
+            this.notiService.mostrar('✅ Agregado (+1)', res.producto.nombre, 'success', 2000);
           }
         } else {
           const msg = `No se encontró producto con código "${limpio}"`;
@@ -303,6 +314,7 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
         }
       },
       error: (err) => {
+        this.consultaScannerActiva = false;
         const msg = err.error?.mensaje || `No se encontró producto con código "${limpio}"`;
         this.mensajeError.set(msg);
         this.notiService.mostrar('Código no encontrado', msg, 'info', 3500);
@@ -311,7 +323,8 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
   }
 
   agregarProductoAlCarrito(prod: any) {
-    if (prod.stock <= 0) {
+    const stockDisponible = Math.max(0, Math.floor(Number(prod.stock ?? 0)));
+    if (stockDisponible <= 0) {
       this.mensajeError.set(`Sin stock disponible para ${prod.nombre}`);
       return;
     }
@@ -320,20 +333,28 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     this.carrito.update(items => {
       const idx = items.findIndex(i => i.producto_id === prod.id);
       if (idx >= 0) {
-        if (items[idx].cantidad + 1 > prod.stock) {
-          this.mensajeError.set(`Stock máximo alcanzado (${prod.stock} uds)`);
+        if (items[idx].cantidad + 1 > stockDisponible) {
+          this.mensajeError.set(`Stock máximo alcanzado (${stockDisponible} uds)`);
           return items;
         }
-        items[idx].cantidad += 1;
-        return [...items];
+        const copia = [...items];
+        copia[idx] = {
+          ...copia[idx],
+          stock_max: stockDisponible,
+          cantidad: copia[idx].cantidad + 1
+        };
+        return copia;
       }
-      return [...items, {
-        producto_id: prod.id,
-        stock_max: prod.stock,
-        descripcion: prod.nombre,
-        cantidad: 1,
-        precio_unitario: Number(prod.precio_venta)
-      }];
+      return [
+        ...items,
+        {
+          producto_id: prod.id,
+          stock_max: stockDisponible,
+          descripcion: prod.nombre,
+          cantidad: 1,
+          precio_unitario: Number(prod.precio_venta || 0)
+        }
+      ];
     });
   }
 
@@ -362,16 +383,18 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
         this.mensajeError.set(`Solo hay ${item.stock_max} unidades en stock`);
         return items;
       }
-      item.cantidad = nueva;
-      return [...items];
+      const copia = [...items];
+      copia[index] = { ...item, cantidad: nueva };
+      return copia;
     });
   }
 
   actualizarPrecioItem(index: number, nuevoPrecio: number) {
     const valor = Math.max(0, Number(nuevoPrecio || 0));
     this.carrito.update(items => {
-      items[index].precio_unitario = valor;
-      return [...items];
+      const copia = [...items];
+      copia[index] = { ...copia[index], precio_unitario: valor };
+      return copia;
     });
   }
 
@@ -470,7 +493,6 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
         }
         this.ticketGenerado.set(ticket);
 
-        // Disparar alerta flotante si algún producto vendido cayó en stock mínimo
         if (res.alertas_stock?.length > 0) {
           this.notiService.notificarStockBajo(res.alertas_stock);
         }
@@ -536,7 +558,7 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
       precio_compra: 0,
       precio_venta: 0,
       stock: 1,
-      stock_minimo: 2
+      stock_minimo: 3
     };
     this.modalProducto.set(true);
   }

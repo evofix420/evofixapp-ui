@@ -90,6 +90,43 @@
   font-size: 0.82rem;
 }
 
+.btn-linterna {
+  height: 38px;
+  padding: 0 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-linterna.encendida {
+  background: #fef08a;
+  border-color: #eab308;
+  color: #713f12;
+}
+
+.visor-scanner.flash-ok {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.35);
+}
+
+.badge-leido {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #16a34a;
+  color: #ffffff;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  z-index: 3;
+}
+
 @media (max-width: 560px) {
   .select-cam {
     width: 100%;

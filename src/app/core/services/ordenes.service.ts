@@ -24,4 +24,8 @@ export class OrdenesService {
   actualizarEstado(id: number, formData: FormData) {
     return this.http.put<any>(`${this.apiUrl}/${id}/estado`, formData);
   }
+
+  eliminarOrden(id: number) {
+    return this.http.delete<any>(`${this.apiUrl}/${id}`);
+  }
 }

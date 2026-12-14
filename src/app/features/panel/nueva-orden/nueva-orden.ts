@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, OnInit, Output, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, EventEmitter, OnInit, Output, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { OrdenesService } from '../../../core/services/ordenes.service';
@@ -33,6 +33,7 @@ export class NuevaOrdenComponent implements OnInit {
   // Checklist visual de ingreso y fallas frecuentes
   checklistSeleccionado = signal<string[]>([]);
   ordenesActivasCache = signal<any[]>([]);
+  imeiDuplicado = signal<any>(null);
 
   readonly fallasRapidas = [
     'Cambio de pantalla',
@@ -70,19 +71,6 @@ export class NuevaOrdenComponent implements OnInit {
     patronDesbloqueo: string;
   } | null>(null);
 
-  imeiDuplicado = computed(() => {
-    const imei = (this.form.serie_imei || '').trim().toLowerCase();
-    if (imei.length < 6) return null;
-
-    return (
-      this.ordenesActivasCache().find(o => {
-        const est = String(o.estado || '').toLowerCase();
-        const activa = est !== 'entregado' && est !== 'finalizado' && est !== 'cancelado';
-        return activa && String(o.serie_imei || '').trim().toLowerCase() === imei;
-      }) || null
-    );
-  });
-
   ngOnInit() {
     this.cargarOrdenesActivasParaValidacion();
   }
@@ -92,9 +80,30 @@ export class NuevaOrdenComponent implements OnInit {
       next: (res: any) => {
         const lista = res.ordenes || res.datos || (Array.isArray(res) ? res : []);
         this.ordenesActivasCache.set(lista);
+        this.verificarImeiDuplicado();
       },
       error: () => {}
     });
+  }
+
+  verificarImeiDuplicado(valor?: string) {
+    const raw = valor !== undefined ? valor : this.form.serie_imei;
+    const imeiLimpio = (raw || '').replace(/[\s-]+/g, '').toLowerCase();
+
+    if (imeiLimpio.length < 6) {
+      this.imeiDuplicado.set(null);
+      return;
+    }
+
+    const encontrada =
+      this.ordenesActivasCache().find(o => {
+        const est = String(o.estado || '').toLowerCase();
+        const activa = est !== 'entregado' && est !== 'finalizado' && est !== 'cancelado';
+        const imeiOrden = String(o.serie_imei || '').replace(/[\s-]+/g, '').toLowerCase();
+        return activa && imeiOrden === imeiLimpio;
+      }) || null;
+
+    this.imeiDuplicado.set(encontrada);
   }
 
   crearFormularioVacio() {
@@ -138,9 +147,9 @@ export class NuevaOrdenComponent implements OnInit {
     this.fotos = [];
     this.checklistSeleccionado.set([]);
     this.estadoBusquedaDoc.set(null);
+    this.imeiDuplicado.set(null);
     this.error.set('');
 
-    // Reinicia el componente de cámara/fotos para limpiar vistas previas
     this.mostrarCamara.set(false);
     setTimeout(() => {
       this.mostrarCamara.set(true);
@@ -252,6 +261,15 @@ export class NuevaOrdenComponent implements OnInit {
       return;
     }
 
+    this.verificarImeiDuplicado();
+    const duplicado = this.imeiDuplicado();
+    if (duplicado) {
+      const continuar = confirm(
+        `⚠️ El IMEI/Serie ${this.form.serie_imei.trim()} ya se encuentra en servicio en la orden ${duplicado.codigo_tracking} (${duplicado.modelo} - ${duplicado.estado}).\n\n¿Deseas registrar una nueva orden de todas formas?`
+      );
+      if (!continuar) return;
+    }
+
     const total = Math.max(0, Number(this.form.costo_total || 0));
     const adelanto = Math.max(0, Number(this.form.adelanto || 0));
     if (adelanto > total && total > 0) {
@@ -262,7 +280,6 @@ export class NuevaOrdenComponent implements OnInit {
     this.guardando.set(true);
     this.error.set('');
 
-    // Combina checklist marcado + observaciones libres sin alterar el esquema del backend
     const checklist = this.checklistSeleccionado();
     const obsTexto = (this.form.observaciones || '').trim();
     const observacionesFinal = [

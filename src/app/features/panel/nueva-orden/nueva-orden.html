@@ -125,11 +125,13 @@
         <input
           type="text"
           [(ngModel)]="form.serie_imei"
+          (ngModelChange)="verificarImeiDuplicado($event)"
+          (blur)="verificarImeiDuplicado()"
           name="serie_imei"
           placeholder="Opcional"
         />
         <small *ngIf="imeiDuplicado() as dup" class="alerta-imei">
-          ⚠️ Este IMEI ya figura activo en la orden {{ dup.codigo_tracking }} ({{ dup.estado }})
+          ⚠️ Este IMEI ya está en servicio: orden <strong>{{ dup.codigo_tracking }}</strong> ({{ dup.modelo }} · {{ dup.estado }})
         </small>
       </div>
 

@@ -9,7 +9,7 @@ export class OrdenesService {
 
   // Consulta pública (sin JWT) para cuando el cliente escanea su QR
   consultarPorTrackingPublico(codigoTracking: string) {
-    return this.http.get<any>(`${this.apiUrl}/publico/${codigoTracking}`);
+    return this.http.get<any>(`${this.apiUrl}/publico/${encodeURIComponent(codigoTracking)}`);
   }
 
   // Crear orden con FormData (datos + fotos de cámara)
@@ -18,7 +18,13 @@ export class OrdenesService {
   }
 
   listarOrdenes(buscar: string = '', estado: string = '') {
-    return this.http.get<any>(`${this.apiUrl}?buscar=${buscar}&estado=${estado}`);
+    const q = encodeURIComponent(buscar);
+    const est = encodeURIComponent(estado);
+    return this.http.get<any>(`${this.apiUrl}?buscar=${q}&estado=${est}`);
+  }
+
+  buscarPorTracking(codigoTracking: string) {
+    return this.listarOrdenes(codigoTracking.trim(), '');
   }
 
   actualizarEstado(id: number, formData: FormData) {

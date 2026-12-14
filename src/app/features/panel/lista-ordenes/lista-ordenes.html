@@ -36,13 +36,36 @@
     </div>
   </div>
 
+  <!-- Chips de filtro rápido por etapa (solo en vista activa) -->
+  <div class="chips-etapas" *ngIf="vistaActual() === 'activas'">
+    <button
+      type="button"
+      class="chip-etapa"
+      [class.activo]="estadoFiltro() === ''"
+      (click)="estadoFiltro.set('')"
+    >
+      Todas ({{ ordenesActivas().length }})
+    </button>
+
+    <button
+      type="button"
+      class="chip-etapa"
+      *ngFor="let item of filtrosRapidosActivos"
+      [class.activo]="estadoFiltro() === item.valor"
+      (click)="toggleFiltroRapido(item.valor)"
+    >
+      {{ item.icono }} {{ item.label }}
+      <span class="chip-num">{{ conteoEstadosActivos()[item.valor] || 0 }}</span>
+    </button>
+  </div>
+
   <!-- Barra de búsqueda y filtros -->
   <div class="filtros-bar">
     <input
       type="text"
       [ngModel]="buscar()"
       (ngModelChange)="buscar.set($event)"
-      placeholder="🔍 Buscar por código TRK, cliente, modelo o IMEI..."
+      placeholder="🔍 Buscar por código TRK, cliente, modelo, falla o IMEI..."
       class="input-buscar"
     />
 
@@ -71,7 +94,7 @@
   <div *ngIf="!cargando() && ordenesVisibles().length === 0" class="estado-vacio">
     {{
       vistaActual() === 'activas'
-        ? 'No hay órdenes pendientes en taller.'
+        ? 'No hay órdenes pendientes con este filtro.'
         : 'No se encontraron órdenes finalizadas o pagadas.'
     }}
   </div>
@@ -82,10 +105,20 @@
       class="orden-item"
       *ngFor="let orden of ordenesVisibles()"
       [class.orden-cancelada-ok]="esPagada(orden)"
+      [class.orden-lista-entregar]="orden.estado === 'listo'"
     >
       <div class="orden-top">
         <div>
-          <span class="codigo-tracking">{{ orden.codigo_tracking || '#' + orden.id }}</span>
+          <div class="tracking-row">
+            <span class="codigo-tracking">{{ orden.codigo_tracking || '#' + orden.id }}</span>
+            <span
+              *ngIf="obtenerTiempoEnTaller(orden) as tiempo"
+              class="badge-tiempo"
+              [class.tiempo-urgente]="tiempo.urgente"
+            >
+              ⏱ {{ tiempo.texto }}
+            </span>
+          </div>
           <h4 class="equipo-titulo">{{ orden.modelo }}</h4>
           <small class="equipo-imei" *ngIf="orden.serie_imei">IMEI/Serie: {{ orden.serie_imei }}</small>
         </div>
@@ -107,11 +140,20 @@
           <strong>Teléfono:</strong> {{ obtenerTelefonoCliente(orden) }}
         </p>
         <p><strong>Falla:</strong> {{ orden.falla_reportada || '—' }}</p>
+
+        <div class="nota-tecnica-preview" *ngIf="orden.diagnostico_tecnico || orden.solucion_aplicada">
+          <p *ngIf="orden.diagnostico_tecnico">
+            <strong>Diagnóstico:</strong> {{ orden.diagnostico_tecnico }}
+          </p>
+          <p *ngIf="orden.solucion_aplicada">
+            <strong>Solución:</strong> {{ orden.solucion_aplicada }}
+          </p>
+        </div>
       </div>
 
       <div class="orden-montos">
         <span>Total: <strong>S/ {{ orden.costo_total || 0 | number:'1.2-2' }}</strong></span>
-        <span>Adelanto: <strong>S/ {{ obtenerPagado(orden) | number:'1.2-2' }}</strong></span>
+        <span>Pagado: <strong>S/ {{ obtenerPagado(orden) | number:'1.2-2' }}</strong></span>
         <span class="saldo">Saldo: <strong>S/ {{ obtenerSaldo(orden) | number:'1.2-2' }}</strong></span>
       </div>
 
@@ -137,7 +179,7 @@
         </span>
       </div>
 
-      <!-- Acciones rápidas de mostrador + Retirar / Eliminar cuando está pagada o finalizada -->
+      <!-- Acciones rápidas de mostrador -->
       <div class="acciones-mostrador">
         <button
           type="button"
@@ -208,7 +250,17 @@
         <h4>Orden {{ orden.codigo_tracking || '#' + orden.id }}</h4>
         <small>{{ orden.modelo }} — {{ orden.serie_imei || 'Sin IMEI' }}</small>
       </div>
-      <button type="button" class="btn-cerrar" (click)="cerrarDetalle()">✕</button>
+      <div class="modal-header-actions">
+        <button
+          type="button"
+          class="btn-copiar-qr"
+          (click)="copiarEnlaceSeguimiento(orden)"
+          title="Copiar enlace público de seguimiento QR"
+        >
+          🔗 Copiar QR Link
+        </button>
+        <button type="button" class="btn-cerrar" (click)="cerrarDetalle()">✕</button>
+      </div>
     </div>
 
     <div class="modal-body">
@@ -306,19 +358,20 @@
         </div>
       </div>
 
-      <!-- Galería de Evidencia Fotográfica (Recepción + Avance) -->
+      <!-- Galería de Evidencia Fotográfica (Recepción + Avance + Entrega) -->
       <div class="bloque-fotos">
         <span class="label-sec">
-          Evidencia Fotográfica ({{ obtenerFotos(orden).length }})
+          Evidencia Fotográfica ({{ obtenerEvidencias(orden).length }})
         </span>
 
-        <div class="grid-evidencias" *ngIf="obtenerFotos(orden).length > 0; else sinFotos">
+        <div class="grid-evidencias" *ngIf="obtenerEvidencias(orden).length > 0; else sinFotos">
           <div
             class="thumb-evidencia"
-            *ngFor="let url of obtenerFotos(orden)"
-            (click)="fotoAmpliada.set(url)"
+            *ngFor="let ev of obtenerEvidencias(orden)"
+            (click)="fotoAmpliada.set(ev.url)"
           >
-            <img [src]="url" alt="Evidencia del equipo" loading="lazy" />
+            <img [src]="ev.url" alt="Evidencia del equipo" loading="lazy" />
+            <span class="etapa-tag">{{ ev.etapa }}</span>
           </div>
         </div>
 

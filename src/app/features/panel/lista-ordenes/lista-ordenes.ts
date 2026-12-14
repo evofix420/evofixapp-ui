@@ -8,6 +8,11 @@ import { EscanerCodigoComponent } from '../../../shared/components/escaner-codig
 
 type VistaOrdenes = 'activas' | 'finalizadas';
 
+export interface EvidenciaOrden {
+  url: string;
+  etapa: string;
+}
+
 @Component({
   selector: 'app-lista-ordenes',
   standalone: true,
@@ -54,6 +59,14 @@ export class ListaOrdenesComponent implements OnInit {
     { valor: 'cancelado', label: 'Cancelado' }
   ];
 
+  readonly filtrosRapidosActivos = [
+    { valor: 'recibido', label: 'Recibidos', icono: '📥' },
+    { valor: 'en_diagnostico', label: 'Diagnóstico', icono: '🔬' },
+    { valor: 'en_reparacion', label: 'En Reparación', icono: '🛠️' },
+    { valor: 'esperando_repuesto', label: 'Esp. Repuesto', icono: '⏳' },
+    { valor: 'listo', label: 'Listos', icono: '✅' }
+  ];
+
   ordenesActivas = computed(() => {
     const ocultas = new Set(this.archivadasIds());
     return this.ordenes().filter(o => !this.esFinalizada(o) && !ocultas.has(o.id));
@@ -64,6 +77,23 @@ export class ListaOrdenesComponent implements OnInit {
     return this.ordenes().filter(
       o => this.esFinalizada(o) || this.esPagada(o) || ocultas.has(o.id)
     );
+  });
+
+  conteoEstadosActivos = computed(() => {
+    const conteo: Record<string, number> = {
+      recibido: 0,
+      en_diagnostico: 0,
+      esperando_repuesto: 0,
+      en_reparacion: 0,
+      listo: 0
+    };
+    for (const o of this.ordenesActivas()) {
+      const est = String(o.estado || 'recibido').toLowerCase();
+      if (est in conteo) {
+        conteo[est]++;
+      }
+    }
+    return conteo;
   });
 
   ordenesVisibles = computed(() => {
@@ -83,12 +113,14 @@ export class ListaOrdenesComponent implements OnInit {
       const modelo = String(o.modelo || '').toLowerCase();
       const imei = String(o.serie_imei || '').toLowerCase();
       const cliente = this.obtenerNombreCliente(o).toLowerCase();
+      const falla = String(o.falla_reportada || '').toLowerCase();
 
       return (
         tracking.includes(q) ||
         modelo.includes(q) ||
         imei.includes(q) ||
-        cliente.includes(q)
+        cliente.includes(q) ||
+        falla.includes(q)
       );
     });
   });
@@ -156,6 +188,10 @@ export class ListaOrdenesComponent implements OnInit {
   cambiarVista(vista: VistaOrdenes) {
     this.vistaActual.set(vista);
     this.estadoFiltro.set('');
+  }
+
+  toggleFiltroRapido(estado: string) {
+    this.estadoFiltro.set(this.estadoFiltro() === estado ? '' : estado);
   }
 
   // ==========================================
@@ -325,9 +361,16 @@ export class ListaOrdenesComponent implements OnInit {
         this.mostrarAviso(`Orden ${orden.codigo_tracking} eliminada`, 'ok');
       },
       error: (err: any) => {
-        this.quitarDeListaActiva(orden);
+        if (err.status === 409) {
+          this.quitarDeListaActiva(orden);
+          this.mostrarAviso(
+            err.error?.mensaje || 'La orden tiene tickets asociados y se archivó de activos.',
+            'info'
+          );
+          return;
+        }
         this.mostrarAviso(
-          err.error?.mensaje || 'La orden tiene tickets asociados y se archivó de activos.',
+          err.error?.mensaje || 'No se pudo eliminar la orden.',
           'info'
         );
       }
@@ -343,7 +386,7 @@ export class ListaOrdenesComponent implements OnInit {
   }
 
   // ==========================================
-  // ACCIONES DE MOSTRADOR
+  // UTILIDADES Y ACCIONES DE MOSTRADOR
   // ==========================================
 
   irACobrar(orden: any) {
@@ -370,18 +413,62 @@ export class ListaOrdenesComponent implements OnInit {
     return Math.max(0, total - this.obtenerPagado(orden));
   }
 
-  obtenerFotos(orden: any): string[] {
+  obtenerEvidencias(orden: any): EvidenciaOrden[] {
     if (!orden) return [];
     const lista = orden.orden_evidencias || orden.fotos || [];
     if (!Array.isArray(lista)) return [];
 
     return lista
-      .map((item: any) =>
-        typeof item === 'string'
-          ? item
-          : item?.foto_url || item?.url_foto || item?.url || ''
-      )
-      .filter((url: string) => !!url);
+      .map((item: any) => {
+        if (typeof item === 'string') {
+          return { url: item, etapa: 'Evidencia' };
+        }
+        const url = item?.foto_url || item?.url_foto || item?.url || '';
+        const etapaRaw = String(item?.etapa || 'recepcion').toLowerCase();
+        const etapa =
+          etapaRaw === 'entrega'
+            ? 'Entrega'
+            : etapaRaw === 'reparacion'
+            ? 'Avance'
+            : 'Recepción';
+        return { url, etapa };
+      })
+      .filter((ev: EvidenciaOrden) => !!ev.url);
+  }
+
+  obtenerFotos(orden: any): string[] {
+    return this.obtenerEvidencias(orden).map(e => e.url);
+  }
+
+  obtenerTiempoEnTaller(orden: any): { texto: string; urgente: boolean } | null {
+    if (!orden?.fecha_ingreso) return null;
+    const ingreso = new Date(orden.fecha_ingreso).getTime();
+    if (Number.isNaN(ingreso)) return null;
+
+    const dias = Math.floor((Date.now() - ingreso) / (1000 * 60 * 60 * 24));
+    const activa = !this.esFinalizada(orden);
+
+    if (dias <= 0) {
+      return { texto: 'Hoy', urgente: false };
+    }
+    if (dias === 1) {
+      return { texto: '1 día', urgente: false };
+    }
+    return {
+      texto: `${dias} días`,
+      urgente: activa && dias >= 3
+    };
+  }
+
+  copiarEnlaceSeguimiento(orden: any) {
+    const url = `${window.location.origin}/consulta/${orden.codigo_tracking}`;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        this.mostrarAviso(`Enlace de ${orden.codigo_tracking} copiado`, 'ok');
+      });
+    } else {
+      this.mostrarAviso(url, 'info');
+    }
   }
 
   enviarWhatsAppEstado(orden: any) {

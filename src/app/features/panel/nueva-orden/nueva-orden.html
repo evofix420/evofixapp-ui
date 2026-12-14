@@ -1,13 +1,43 @@
 <form class="form-orden" (ngSubmit)="registrarOrden()">
+  <!-- Barra superior de acción: Limpiar / Nueva Orden -->
+  <div class="barra-top-recepcion">
+    <div>
+      <h3>📋 Recepción de Equipo</h3>
+      <small>Completa los datos del cliente y del equipo para generar su código QR</small>
+    </div>
+
+    <div class="top-recepcion-acciones">
+      <span *ngIf="avisoLimpieza()" class="badge-limpio">✓ Formulario limpio</span>
+      <button
+        type="button"
+        class="btn-nueva-orden-limpiar"
+        (click)="nuevaOrdenLimpiar(true)"
+        title="Limpiar todos los campos e iniciar una nueva recepción"
+      >
+        🧹 Nueva Orden (Limpiar)
+      </button>
+    </div>
+  </div>
+
   <!-- 1. Datos del Cliente -->
   <fieldset class="seccion-card">
     <legend>1. Datos del Cliente</legend>
 
-    <div class="grid-3">
+    <div class="grid-cliente-top">
+      <div class="campo">
+        <label>Tipo Doc.</label>
+        <select [(ngModel)]="form.tipo_doc_codigo" name="tipo_doc_codigo" (change)="onTipoDocChange()">
+          <option value="1">DNI</option>
+          <option value="6">RUC</option>
+          <option value="4">CE / Otro</option>
+        </select>
+      </div>
+
       <div class="campo">
         <label>N° Documento (DNI / RUC) *</label>
         <div class="input-con-boton">
           <input
+            #inputDoc
             type="text"
             [(ngModel)]="form.numero_documento"
             name="numero_documento"
@@ -17,10 +47,23 @@
             placeholder="Ej: 71234567"
             required
           />
-          <button type="button" class="btn-lupa" (click)="buscarDocumento()" [disabled]="buscandoDoc()">
+          <button
+            type="button"
+            class="btn-lupa"
+            (click)="buscarDocumento()"
+            [disabled]="buscandoDoc()"
+            title="Buscar cliente por DNI o RUC"
+          >
             {{ buscandoDoc() ? '...' : '🔍' }}
           </button>
         </div>
+        <small
+          *ngIf="estadoBusquedaDoc() as estDoc"
+          class="hint-doc"
+          [class.hint-ok]="estDoc.tipo === 'ok'"
+        >
+          {{ estDoc.texto }}
+        </small>
       </div>
 
       <div class="campo">
@@ -29,12 +72,13 @@
           type="tel"
           [(ngModel)]="form.telefono"
           name="telefono"
+          maxlength="15"
           placeholder="Ej: 966123456"
         />
       </div>
 
       <div class="campo" *ngIf="form.tipo_doc_codigo === '6'">
-        <label>Razón Social</label>
+        <label>Razón Social *</label>
         <input
           type="text"
           [(ngModel)]="form.razon_social"
@@ -84,6 +128,9 @@
           name="serie_imei"
           placeholder="Opcional"
         />
+        <small *ngIf="imeiDuplicado() as dup" class="alerta-imei">
+          ⚠️ Este IMEI ya figura activo en la orden {{ dup.codigo_tracking }} ({{ dup.estado }})
+        </small>
       </div>
 
       <div class="campo">
@@ -111,6 +158,16 @@
 
         <div class="campo">
           <label>Falla / Problema Reportado *</label>
+          <div class="chips-rapidos">
+            <button
+              type="button"
+              class="chip-rapido"
+              *ngFor="let falla of fallasRapidas"
+              (click)="agregarFallaRapida(falla)"
+            >
+              + {{ falla }}
+            </button>
+          </div>
           <textarea
             [(ngModel)]="form.falla_reportada"
             name="falla_reportada"
@@ -121,12 +178,27 @@
         </div>
 
         <div class="campo">
-          <label>Observaciones de Ingreso</label>
+          <label>Estado Físico de Ingreso (Checklist rápido)</label>
+          <div class="chips-rapidos">
+            <button
+              type="button"
+              class="chip-check"
+              *ngFor="let item of opcionesChecklist"
+              [class.activo]="checklistSeleccionado().includes(item)"
+              (click)="toggleChecklist(item)"
+            >
+              {{ checklistSeleccionado().includes(item) ? '✓ ' : '' }}{{ item }}
+            </button>
+          </div>
+        </div>
+
+        <div class="campo">
+          <label>Observaciones Adicionales</label>
           <input
             type="text"
             [(ngModel)]="form.observaciones"
             name="observaciones"
-            placeholder="Ej: Sin chip, tapa rajada, sin cargador"
+            placeholder="Ej: Tapa trasera rajada, funda negra incluida..."
           />
         </div>
       </div>
@@ -143,8 +215,11 @@
 
   <!-- 3. Evidencia Fotográfica -->
   <fieldset class="seccion-card">
-    <legend>3. Evidencia Fotográfica (Opcional)</legend>
-    <app-camara-evidencia (fotosCambiadas)="onFotosChange($event)"></app-camara-evidencia>
+    <legend>3. Evidencia Fotográfica de Ingreso (Opcional)</legend>
+    <app-camara-evidencia
+      *ngIf="mostrarCamara()"
+      (fotosCambiadas)="onFotosChange($event)"
+    ></app-camara-evidencia>
   </fieldset>
 
   <!-- 4. Presupuesto y Adelanto -->
@@ -159,6 +234,11 @@
       <div class="campo">
         <label>Adelanto / A cuenta (S/)</label>
         <input type="number" [(ngModel)]="form.adelanto" name="adelanto" min="0" step="0.5" />
+        <div class="chips-adelanto" *ngIf="form.costo_total > 0">
+          <button type="button" (click)="aplicarAdelantoRapido(0)">S/ 0</button>
+          <button type="button" (click)="aplicarAdelantoRapido(50)">50%</button>
+          <button type="button" (click)="aplicarAdelantoRapido(100)">100%</button>
+        </div>
       </div>
 
       <div class="campo">
@@ -172,13 +252,30 @@
         </select>
       </div>
     </div>
+
+    <div class="resumen-saldo-box">
+      <span>Total: <strong>S/ {{ (form.costo_total || 0) | number:'1.2-2' }}</strong></span>
+      <span>Adelanto: <strong>S/ {{ (form.adelanto || 0) | number:'1.2-2' }}</strong></span>
+      <span class="saldo-destacado">
+        Saldo por cobrar: <strong>S/ {{ obtenerSaldoActual() | number:'1.2-2' }}</strong>
+      </span>
+    </div>
   </fieldset>
 
   <div *ngIf="error()" class="error-box">{{ error() }}</div>
 
   <div class="acciones-form">
+    <button
+      type="button"
+      class="btn-limpiar-secundario"
+      [disabled]="guardando()"
+      (click)="nuevaOrdenLimpiar(true)"
+    >
+      🧹 Limpiar Todo
+    </button>
+
     <button type="submit" class="btn-registrar" [disabled]="guardando()">
-      {{ guardando() ? 'Registrando orden...' : 'Registrar Orden de Servicio' }}
+      {{ guardando() ? 'Registrando orden...' : '💾 Registrar Orden de Servicio' }}
     </button>
   </div>
 </form>
@@ -266,9 +363,9 @@
     <div class="solo-impresion ticket-footer">
       <div class="linea-punteada"></div>
       <p class="condiciones">
-        • Para recoger el equipo es indispensable presentar este ticket o su DNI.<br />
-        • El taller no se responsabiliza por pérdida de datos; realice su respaldo.<br />
-        • Pasados 30 días de notificado como "Listo", no habrá lugar a reclamo.
+- Para recoger el equipo es indispensable presentar este ticket o su DNI.<br />
+- El taller no se responsabiliza por pérdida de datos; realice su respaldo.<br />
+- Pasados 30 días de notificado como "Listo", no habrá lugar a reclamo.
       </p>
       <div class="firma-box">
         <div class="linea-firma"></div>
@@ -280,13 +377,16 @@
     <!-- Botones de acción (solo en pantalla) -->
     <div class="qr-acciones no-print">
       <button type="button" class="btn-wsp" (click)="enviarPorWhatsApp()">
-        💬 Enviar por WhatsApp
+        💬 WhatsApp
       </button>
       <button type="button" class="btn-print" (click)="imprimirTicketQr()">
-        🖨️ Imprimir Ticket
+        🖨️ Ticket 80mm
+      </button>
+      <button type="button" class="btn-etiqueta-modal" (click)="imprimirEtiquetaEquipoCreada()">
+        🏷️ Etiqueta
       </button>
       <button type="button" class="btn-cerrar-qr" (click)="cerrarModalQr()">
-        Nueva Recepción
+        🧹 Nueva Recepción
       </button>
     </div>
 

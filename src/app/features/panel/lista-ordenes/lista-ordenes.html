@@ -1,7 +1,14 @@
 <div class="ordenes-container">
-  <!-- Notificación rápida -->
-  <div *ngIf="aviso() as msg" class="toast-orden" [class.toast-info]="msg.tipo === 'info'">
-    {{ msg.texto }}
+  <!-- Notificación flotante -->
+  <div
+    *ngIf="aviso() as msg"
+    class="toast-orden"
+    [class.toast-info]="msg.tipo === 'info'"
+    [class.toast-error]="msg.tipo === 'error'"
+  >
+    <span>{{ msg.tipo === 'error' ? '⚠️' : msg.tipo === 'info' ? 'ℹ️' : '✅' }}</span>
+    <span>{{ msg.texto }}</span>
+    <button type="button" class="toast-close" (click)="aviso.set(null)">✕</button>
   </div>
 
   <!-- Cabecera: Pestañas Activas vs Finalizadas/Pagadas + Escáner QR -->
@@ -232,7 +239,7 @@
           *ngIf="(esPagada(orden) || esFinalizada(orden)) && puedeEliminarOrden()"
           type="button"
           class="btn-mostrador btn-eliminar-sm"
-          (click)="eliminarOrden(orden)"
+          (click)="solicitarEliminarOrden(orden)"
           title="Eliminar orden finalizada o pagada"
         >
           🗑️
@@ -440,4 +447,57 @@
 <div class="lightbox-backdrop" *ngIf="fotoAmpliada() as foto" (click)="fotoAmpliada.set(null)">
   <button type="button" class="lightbox-cerrar" (click)="fotoAmpliada.set(null)">✕</button>
   <img [src]="foto" alt="Evidencia ampliada" (click)="$event.stopPropagation()" />
+</div>
+
+<!-- Modal Personalizado de Confirmación de Eliminación -->
+<div
+  class="modal-confirm-backdrop"
+  *ngIf="ordenAEliminar() as ordenDel"
+  (click)="cancelarEliminacionOrden()"
+>
+  <div class="modal-confirm-card" (click)="$event.stopPropagation()">
+    <div class="confirm-icon-danger">🗑️</div>
+    <h4>¿Eliminar orden permanentemente?</h4>
+    <p class="confirm-sub">
+      Se borrará el registro y sus evidencias fotográficas. Esta acción no se puede deshacer.
+    </p>
+
+    <div class="confirm-resumen-box">
+      <div class="confirm-fila">
+        <span>Orden:</span>
+        <strong>{{ ordenDel.codigo_tracking || '#' + ordenDel.id }}</strong>
+      </div>
+      <div class="confirm-fila">
+        <span>Equipo:</span>
+        <strong>{{ ordenDel.modelo }}</strong>
+      </div>
+      <div class="confirm-fila">
+        <span>Cliente:</span>
+        <span>{{ obtenerNombreCliente(ordenDel) }}</span>
+      </div>
+      <div class="confirm-fila">
+        <span>Total:</span>
+        <strong>S/ {{ ordenDel.costo_total || 0 | number:'1.2-2' }}</strong>
+      </div>
+    </div>
+
+    <div class="confirm-acciones">
+      <button
+        type="button"
+        class="btn-confirm-cancelar"
+        [disabled]="eliminandoOrden()"
+        (click)="cancelarEliminacionOrden()"
+      >
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="btn-confirm-eliminar"
+        [disabled]="eliminandoOrden()"
+        (click)="confirmarEliminacionOrden()"
+      >
+        {{ eliminandoOrden() ? 'Eliminando...' : 'Sí, eliminar orden' }}
+      </button>
+    </div>
+  </div>
 </div>

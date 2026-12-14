@@ -35,6 +35,17 @@ export class NuevaOrdenComponent implements OnInit {
   ordenesActivasCache = signal<any[]>([]);
   imeiDuplicado = signal<any>(null);
 
+  // Modal personalizado de confirmación (IMEI duplicado / Limpiar formulario)
+  alertaModal = signal<{
+    icono: string;
+    titulo: string;
+    mensaje: string;
+    detalle?: string;
+    textoConfirmar: string;
+    variante: 'warning' | 'neutral';
+    onConfirmar: () => void;
+  } | null>(null);
+
   readonly fallasRapidas = [
     'Cambio de pantalla',
     'No carga / Pin de carga',
@@ -128,6 +139,10 @@ export class NuevaOrdenComponent implements OnInit {
     };
   }
 
+  cerrarAlertaModal() {
+    this.alertaModal.set(null);
+  }
+
   nuevaOrdenLimpiar(pedirConfirmacion = true) {
     const tieneDatos =
       !!this.form.numero_documento.trim() ||
@@ -139,10 +154,24 @@ export class NuevaOrdenComponent implements OnInit {
       this.checklistSeleccionado().length > 0;
 
     if (pedirConfirmacion && tieneDatos) {
-      const ok = confirm('¿Limpiar todos los campos para iniciar una nueva orden?');
-      if (!ok) return;
+      this.alertaModal.set({
+        icono: '🧹',
+        titulo: '¿Limpiar todos los campos?',
+        mensaje: 'Se borrarán los datos ingresados del cliente, equipo y fotos cargadas para iniciar una nueva orden.',
+        textoConfirmar: 'Sí, limpiar formulario',
+        variante: 'neutral',
+        onConfirmar: () => {
+          this.cerrarAlertaModal();
+          this.ejecutarLimpiezaFormulario();
+        }
+      });
+      return;
     }
 
+    this.ejecutarLimpiezaFormulario();
+  }
+
+  private ejecutarLimpiezaFormulario() {
     this.form = this.crearFormularioVacio();
     this.fotos = [];
     this.checklistSeleccionado.set([]);
@@ -261,21 +290,37 @@ export class NuevaOrdenComponent implements OnInit {
       return;
     }
 
-    this.verificarImeiDuplicado();
-    const duplicado = this.imeiDuplicado();
-    if (duplicado) {
-      const continuar = confirm(
-        `⚠️ El IMEI/Serie ${this.form.serie_imei.trim()} ya se encuentra en servicio en la orden ${duplicado.codigo_tracking} (${duplicado.modelo} - ${duplicado.estado}).\n\n¿Deseas registrar una nueva orden de todas formas?`
-      );
-      if (!continuar) return;
-    }
-
     const total = Math.max(0, Number(this.form.costo_total || 0));
     const adelanto = Math.max(0, Number(this.form.adelanto || 0));
     if (adelanto > total && total > 0) {
       this.error.set('El adelanto no puede ser mayor al costo estimado.');
       return;
     }
+
+    this.verificarImeiDuplicado();
+    const duplicado = this.imeiDuplicado();
+    if (duplicado) {
+      this.alertaModal.set({
+        icono: '⚠️',
+        titulo: 'IMEI / Serie ya registrado en taller',
+        mensaje: 'Este equipo ya cuenta con una orden abierta en servicio. ¿Deseas registrar una nueva orden de todas formas?',
+        detalle: `Orden ${duplicado.codigo_tracking} · ${duplicado.modelo} (${String(duplicado.estado || 'recibido').replace('_', ' ').toUpperCase()})`,
+        textoConfirmar: 'Registrar de todas formas',
+        variante: 'warning',
+        onConfirmar: () => {
+          this.cerrarAlertaModal();
+          this.ejecutarRegistroOrden();
+        }
+      });
+      return;
+    }
+
+    this.ejecutarRegistroOrden();
+  }
+
+  private ejecutarRegistroOrden() {
+    const total = Math.max(0, Number(this.form.costo_total || 0));
+    const adelanto = Math.max(0, Number(this.form.adelanto || 0));
 
     this.guardando.set(true);
     this.error.set('');
@@ -339,7 +384,7 @@ export class NuevaOrdenComponent implements OnInit {
           this.ordenesActivasCache.update(prev => [res.orden, ...prev]);
         }
 
-        this.nuevaOrdenLimpiar(false);
+        this.ejecutarLimpiezaFormulario();
         this.ordenRegistrada.emit(res.orden);
       },
       error: (err: any) => {
@@ -351,7 +396,7 @@ export class NuevaOrdenComponent implements OnInit {
 
   cerrarModalQr() {
     this.ordenCreada.set(null);
-    this.nuevaOrdenLimpiar(false);
+    this.ejecutarLimpiezaFormulario();
   }
 
   imprimirTicketQr() {

@@ -41,7 +41,7 @@ export class ListaOrdenesComponent implements OnInit, OnDestroy {
   ordenes = signal<any[]>([]);
   cargando = signal(false);
   error = signal('');
-  aviso = signal<{ texto: string; tipo: 'ok' | 'info' } | null>(null);
+  aviso = signal<{ texto: string; tipo: 'ok' | 'info' | 'error' } | null>(null);
 
   buscar = signal('');
   estadoFiltro = signal('');
@@ -51,6 +51,10 @@ export class ListaOrdenesComponent implements OnInit, OnDestroy {
   ordenDetalle = signal<any>(null);
   fotoAmpliada = signal<string | null>(null);
   actualizandoId = signal<number | null>(null);
+
+  // Modal de confirmación personalizado para eliminar
+  ordenAEliminar = signal<any>(null);
+  eliminandoOrden = signal(false);
 
   // Formulario de actualización de estado + diagnóstico + solución + fotos de avance
   estadoEdit = 'recibido';
@@ -153,13 +157,13 @@ export class ListaOrdenesComponent implements OnInit, OnDestroy {
     this.limpiarPreviewsAvance();
   }
 
-  private mostrarAviso(texto: string, tipo: 'ok' | 'info' = 'ok') {
+  private mostrarAviso(texto: string, tipo: 'ok' | 'info' | 'error' = 'ok') {
     this.aviso.set({ texto, tipo });
     setTimeout(() => {
       if (this.aviso()?.texto === texto) {
         this.aviso.set(null);
       }
-    }, 3200);
+    }, 3500);
   }
 
   puedeEliminarOrden(): boolean {
@@ -267,7 +271,7 @@ export class ListaOrdenesComponent implements OnInit, OnDestroy {
       },
       error: (err: any) => {
         this.actualizandoId.set(null);
-        alert(err.error?.mensaje || 'No se pudo actualizar el estado');
+        this.mostrarAviso(err.error?.mensaje || 'No se pudo actualizar el estado', 'error');
         this.cargarOrdenes();
       }
     });
@@ -515,13 +519,16 @@ export class ListaOrdenesComponent implements OnInit, OnDestroy {
       },
       error: (err: any) => {
         this.guardandoAvance.set(false);
-        alert(err.error?.mensaje || 'No se pudo guardar el avance de la orden');
+        this.mostrarAviso(
+          err.error?.mensaje || 'No se pudo guardar el avance de la orden',
+          'error'
+        );
       }
     });
   }
 
   // ==========================================
-  // RETIRAR DE ACTIVOS / ELIMINAR ORDEN
+  // RETIRAR DE ACTIVOS / ELIMINAR ORDEN (MODAL)
   // ==========================================
 
   quitarDeListaActiva(orden: any) {
@@ -541,23 +548,42 @@ export class ListaOrdenesComponent implements OnInit, OnDestroy {
     this.mostrarAviso(`${orden.codigo_tracking} devuelta a la lista activa`, 'ok');
   }
 
-  eliminarOrden(orden: any) {
+  solicitarEliminarOrden(orden: any) {
     if (!this.esFinalizada(orden) && !this.esPagada(orden)) {
-      alert('Solo puedes eliminar órdenes que ya estén pagadas o finalizadas.');
+      this.mostrarAviso(
+        'Solo puedes eliminar órdenes que ya estén pagadas o finalizadas.',
+        'error'
+      );
       return;
     }
+    this.ordenAEliminar.set(orden);
+  }
 
-    if (!confirm(`¿Eliminar permanentemente la orden ${orden.codigo_tracking}?`)) return;
+  cancelarEliminacionOrden() {
+    if (this.eliminandoOrden()) return;
+    this.ordenAEliminar.set(null);
+  }
+
+  confirmarEliminacionOrden() {
+    const orden = this.ordenAEliminar();
+    if (!orden || this.eliminandoOrden()) return;
+
+    this.eliminandoOrden.set(true);
 
     this.ordenesService.eliminarOrden(orden.id).subscribe({
       next: () => {
+        this.eliminandoOrden.set(false);
+        this.ordenAEliminar.set(null);
         this.ordenes.update(lista => lista.filter(o => o.id !== orden.id));
         if (this.ordenDetalle()?.id === orden.id) {
           this.cerrarDetalle();
         }
-        this.mostrarAviso(`Orden ${orden.codigo_tracking} eliminada`, 'ok');
+        this.mostrarAviso(`Orden ${orden.codigo_tracking} eliminada correctamente`, 'ok');
       },
       error: (err: any) => {
+        this.eliminandoOrden.set(false);
+        this.ordenAEliminar.set(null);
+
         if (err.status === 409) {
           this.quitarDeListaActiva(orden);
           this.mostrarAviso(
@@ -568,7 +594,7 @@ export class ListaOrdenesComponent implements OnInit, OnDestroy {
         }
         this.mostrarAviso(
           err.error?.mensaje || 'No se pudo eliminar la orden.',
-          'info'
+          'error'
         );
       }
     });

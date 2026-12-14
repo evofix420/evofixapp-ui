@@ -394,3 +394,27 @@
 
   </div>
 </div>
+
+<!-- Modal Personalizado de Confirmación (IMEI duplicado / Limpiar campos) -->
+<div class="modal-backdrop" *ngIf="alertaModal() as alerta" (click)="cerrarAlertaModal()">
+  <div class="modal-confirm-box" (click)="$event.stopPropagation()">
+    <div class="confirm-badge-icon" [class.warning]="alerta.variante === 'warning'">
+      {{ alerta.icono }}
+    </div>
+    <h4>{{ alerta.titulo }}</h4>
+    <p>{{ alerta.mensaje }}</p>
+    <div *ngIf="alerta.detalle" class="confirm-detalle-pill">{{ alerta.detalle }}</div>
+
+    <div class="confirm-btns">
+      <button type="button" class="btn-sec-modal" (click)="cerrarAlertaModal()">Cancelar</button>
+      <button
+        type="button"
+        class="btn-pri-modal"
+        [class.warning]="alerta.variante === 'warning'"
+        (click)="alerta.onConfirmar()"
+      >
+        {{ alerta.textoConfirmar }}
+      </button>
+    </div>
+  </div>
+</div>

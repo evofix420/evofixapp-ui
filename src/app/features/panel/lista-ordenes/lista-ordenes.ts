@@ -1,4 +1,15 @@
-import { Component, EventEmitter, OnInit, Output, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  OnDestroy,
+  OnInit,
+  Output,
+  ViewChild,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { OrdenesService } from '../../../core/services/ordenes.service';
@@ -20,11 +31,12 @@ export interface EvidenciaOrden {
   templateUrl: './lista-ordenes.html',
   styleUrl: './lista-ordenes.css'
 })
-export class ListaOrdenesComponent implements OnInit {
+export class ListaOrdenesComponent implements OnInit, OnDestroy {
   private ordenesService = inject(OrdenesService);
   private authService = inject(AuthService);
 
   @Output() cobrarOrden = new EventEmitter<any>();
+  @ViewChild('videoCamara') videoCamaraRef?: ElementRef<HTMLVideoElement>;
 
   ordenes = signal<any[]>([]);
   cargando = signal(false);
@@ -48,6 +60,13 @@ export class ListaOrdenesComponent implements OnInit {
   fotosAvanceFiles: File[] = [];
   previewsAvance = signal<string[]>([]);
   guardandoAvance = signal(false);
+
+  // Cámara en vivo (WebRTC para PC / cámara USB / navegador)
+  camaraActiva = signal(false);
+  errorCamara = signal('');
+  private mediaStream: MediaStream | null = null;
+
+  readonly maxFotosAvance = 5;
 
   readonly estados = [
     { valor: 'recibido', label: 'Recibido' },
@@ -127,6 +146,11 @@ export class ListaOrdenesComponent implements OnInit {
 
   ngOnInit() {
     this.cargarOrdenes();
+  }
+
+  ngOnDestroy() {
+    this.cerrarCamaraDirecta();
+    this.limpiarPreviewsAvance();
   }
 
   private mostrarAviso(texto: string, tipo: 'ok' | 'info' = 'ok') {
@@ -223,7 +247,7 @@ export class ListaOrdenesComponent implements OnInit {
   }
 
   // ==========================================
-  // ACTUALIZAR ESTADO Y FOTOS DE AVANCE
+  // ACTUALIZAR ESTADO, CÁMARA Y GALERÍA DE AVANCE
   // ==========================================
 
   cambiarEstado(orden: any, nuevoEstado: string) {
@@ -250,6 +274,7 @@ export class ListaOrdenesComponent implements OnInit {
   }
 
   abrirDetalle(orden: any) {
+    this.cerrarCamaraDirecta();
     this.limpiarPreviewsAvance();
     this.ordenDetalle.set(orden);
     this.estadoEdit = orden.estado || 'recibido';
@@ -259,22 +284,192 @@ export class ListaOrdenesComponent implements OnInit {
   }
 
   cerrarDetalle() {
+    this.cerrarCamaraDirecta();
     this.limpiarPreviewsAvance();
     this.ordenDetalle.set(null);
     this.fotoAmpliada.set(null);
   }
 
-  onFotosAvanceSeleccionadas(event: Event) {
+  async onFotosAvanceSeleccionadas(event: Event) {
     const input = event.target as HTMLInputElement;
     if (!input.files?.length) return;
 
-    const cupo = Math.max(0, 5 - this.fotosAvanceFiles.length);
-    const nuevosArchivos = Array.from(input.files).slice(0, cupo);
-    const nuevasUrls = nuevosArchivos.map(file => URL.createObjectURL(file));
+    const cupo = Math.max(0, this.maxFotosAvance - this.fotosAvanceFiles.length);
+    if (cupo === 0) {
+      this.mostrarAviso(`Máximo ${this.maxFotosAvance} fotos por actualización`, 'info');
+      input.value = '';
+      return;
+    }
 
-    this.fotosAvanceFiles = [...this.fotosAvanceFiles, ...nuevosArchivos];
-    this.previewsAvance.update(prev => [...prev, ...nuevasUrls]);
+    const seleccionados = Array.from(input.files).slice(0, cupo);
     input.value = '';
+
+    for (const file of seleccionados) {
+      const optimizado = await this.optimizarImagen(file);
+      this.agregarArchivoPreview(optimizado);
+    }
+  }
+
+  async abrirCamaraDirecta() {
+    if (this.fotosAvanceFiles.length >= this.maxFotosAvance) {
+      this.mostrarAviso(`Ya agregaste el máximo de ${this.maxFotosAvance} fotos`, 'info');
+      return;
+    }
+
+    this.errorCamara.set('');
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.errorCamara.set('Este navegador no permite abrir la cámara en vivo. Usa "Tomar foto" o "Galería".');
+      return;
+    }
+
+    try {
+      this.cerrarCamaraDirecta();
+      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280 },
+          height: { ideal: 960 }
+        },
+        audio: false
+      });
+
+      this.camaraActiva.set(true);
+
+      setTimeout(() => {
+        const video = this.videoCamaraRef?.nativeElement;
+        if (video && this.mediaStream) {
+          video.srcObject = this.mediaStream;
+          video.play().catch(() => {});
+        }
+      }, 40);
+    } catch {
+      this.camaraActiva.set(false);
+      this.errorCamara.set('No se pudo acceder a la cámara. Verifica los permisos o usa "Tomar foto".');
+    }
+  }
+
+  capturarDesdeCamara() {
+    const video = this.videoCamaraRef?.nativeElement;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+
+    if (this.fotosAvanceFiles.length >= this.maxFotosAvance) {
+      this.cerrarCamaraDirecta();
+      return;
+    }
+
+    const maxDim = 1600;
+    let width = video.videoWidth;
+    let height = video.videoHeight;
+
+    if (width > maxDim || height > maxDim) {
+      const ratio = Math.min(maxDim / width, maxDim / height);
+      width = Math.round(width * ratio);
+      height = Math.round(height * ratio);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, width, height);
+
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const archivo = new File([blob], `captura_${Date.now()}.jpg`, {
+          type: 'image/jpeg'
+        });
+        this.agregarArchivoPreview(archivo);
+        this.mostrarAviso(
+          `Foto capturada (${this.fotosAvanceFiles.length}/${this.maxFotosAvance})`,
+          'ok'
+        );
+
+        if (this.fotosAvanceFiles.length >= this.maxFotosAvance) {
+          this.cerrarCamaraDirecta();
+        }
+      },
+      'image/jpeg',
+      0.85
+    );
+  }
+
+  cerrarCamaraDirecta() {
+    if (this.mediaStream) {
+      for (const track of this.mediaStream.getTracks()) {
+        track.stop();
+      }
+      this.mediaStream = null;
+    }
+    this.camaraActiva.set(false);
+    this.errorCamara.set('');
+  }
+
+  private agregarArchivoPreview(file: File) {
+    const previewUrl = URL.createObjectURL(file);
+    this.fotosAvanceFiles = [...this.fotosAvanceFiles, file];
+    this.previewsAvance.update(prev => [...prev, previewUrl]);
+  }
+
+  private optimizarImagen(file: File): Promise<File> {
+    return new Promise((resolve) => {
+      if (!file.type.startsWith('image/') || file.size <= 900 * 1024) {
+        resolve(file);
+        return;
+      }
+
+      const img = new Image();
+      const tempUrl = URL.createObjectURL(file);
+
+      img.onload = () => {
+        URL.revokeObjectURL(tempUrl);
+        const maxDim = 1600;
+        let { width, height } = img;
+
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              resolve(file);
+              return;
+            }
+            const nombreBase = file.name.replace(/\.[^.]+$/, '') || 'evidencia';
+            resolve(
+              new File([blob], `${nombreBase}.jpg`, { type: 'image/jpeg' })
+            );
+          },
+          'image/jpeg',
+          0.82
+        );
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(tempUrl);
+        resolve(file);
+      };
+
+      img.src = tempUrl;
+    });
   }
 
   quitarFotoAvancePreview(index: number) {
@@ -298,7 +493,9 @@ export class ListaOrdenesComponent implements OnInit {
     const orden = this.ordenDetalle();
     if (!orden) return;
 
+    this.cerrarCamaraDirecta();
     this.guardandoAvance.set(true);
+
     const formData = new FormData();
     formData.append('estado', this.estadoEdit);
     formData.append('diagnostico_tecnico', this.diagnosticoEdit.trim());

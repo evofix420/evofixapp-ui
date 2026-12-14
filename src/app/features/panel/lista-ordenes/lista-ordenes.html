@@ -242,7 +242,7 @@
   </div>
 </div>
 
-<!-- Modal de Detalle: Patrón, Actualización de Estado y Fotos de Avance -->
+<!-- Modal de Detalle: Patrón, Actualización de Estado y Fotos (Cámara + Galería) -->
 <div class="modal-backdrop" *ngIf="ordenDetalle() as orden" (click)="cerrarDetalle()">
   <div class="modal-detalle" (click)="$event.stopPropagation()">
     <div class="modal-header">
@@ -272,7 +272,7 @@
         </p>
       </div>
 
-      <!-- Actualizar Estado, Diagnóstico, Solución y Subir Fotos de Avance -->
+      <!-- Actualizar Estado, Diagnóstico, Solución y Subir Fotos (Cámara o Galería) -->
       <div class="bloque-avance">
         <span class="label-sec">🛠️ Actualizar Estado y Fotos de Avance</span>
 
@@ -309,21 +309,74 @@
         </div>
 
         <div class="campo-avance">
-          <label class="btn-subir-fotos">
-            📷 Agregar Fotos del Avance (máx. 5)
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              hidden
-              (change)="onFotosAvanceSeleccionadas($event)"
-            />
-          </label>
+          <div class="header-fotos-avance">
+            <label>Evidencia del avance ({{ fotosAvanceFiles.length }}/{{ maxFotosAvance }})</label>
+          </div>
 
+          <div class="acciones-foto-avance">
+            <!-- Opción 1: Cámara directa en celular/tablet -->
+            <label
+              class="btn-foto-opcion btn-foto-camara"
+              [class.deshabilitado]="fotosAvanceFiles.length >= maxFotosAvance"
+            >
+              📷 Tomar foto
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                [disabled]="fotosAvanceFiles.length >= maxFotosAvance"
+                (change)="onFotosAvanceSeleccionadas($event)"
+              />
+            </label>
+
+            <!-- Opción 2: Seleccionar de galería -->
+            <label
+              class="btn-foto-opcion btn-foto-galeria"
+              [class.deshabilitado]="fotosAvanceFiles.length >= maxFotosAvance"
+            >
+              🖼️ De la galería
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                [disabled]="fotosAvanceFiles.length >= maxFotosAvance"
+                (change)="onFotosAvanceSeleccionadas($event)"
+              />
+            </label>
+
+            <!-- Opción 3: Visor en vivo para Webcam / Microscopio PC -->
+            <button
+              type="button"
+              class="btn-foto-opcion btn-foto-webcam"
+              [disabled]="fotosAvanceFiles.length >= maxFotosAvance"
+              (click)="camaraActiva() ? cerrarCamaraDirecta() : abrirCamaraDirecta()"
+            >
+              {{ camaraActiva() ? '✕ Cerrar cámara' : '🎥 Cámara PC' }}
+            </button>
+          </div>
+
+          <p *ngIf="errorCamara()" class="error-camara">{{ errorCamara() }}</p>
+
+          <!-- Visor WebRTC en vivo -->
+          <div class="visor-camara-box" *ngIf="camaraActiva()">
+            <video #videoCamara autoplay playsinline muted></video>
+            <div class="visor-camara-controles">
+              <button type="button" class="btn-capturar-ahora" (click)="capturarDesdeCamara()">
+                📸 Capturar foto ahora
+              </button>
+              <button type="button" class="btn-cancelar-cam" (click)="cerrarCamaraDirecta()">
+                Listo
+              </button>
+            </div>
+          </div>
+
+          <!-- Vista previa de fotos listas para subir -->
           <div class="preview-avance-grid" *ngIf="previewsAvance().length > 0">
             <div class="preview-avance-item" *ngFor="let src of previewsAvance(); let i = index">
               <img [src]="src" alt="Vista previa avance" />
-              <button type="button" (click)="quitarFotoAvancePreview(i)">✕</button>
+              <button type="button" (click)="quitarFotoAvancePreview(i)" title="Quitar foto">✕</button>
             </div>
           </div>
         </div>
@@ -361,7 +414,7 @@
       <!-- Galería de Evidencia Fotográfica (Recepción + Avance + Entrega) -->
       <div class="bloque-fotos">
         <span class="label-sec">
-          Evidencia Fotográfica ({{ obtenerEvidencias(orden).length }})
+          Evidencia Fotográfica Guardada ({{ obtenerEvidencias(orden).length }})
         </span>
 
         <div class="grid-evidencias" *ngIf="obtenerEvidencias(orden).length > 0; else sinFotos">

@@ -1,0 +1,47 @@
+.patron-wrapper {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 0.75rem;
+  user-select: none;
+}
+
+.patron-svg {
+  width: 180px;
+  height: 180px;
+  touch-action: none; /* Evita que la pantalla haga scroll al dibujar en celular */
+}
+
+.patron-wrapper.lectura .patron-svg {
+  width: 120px;
+  height: 120px;
+}
+
+.patron-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.secuencia {
+  color: #334155;
+  font-weight: 600;
+}
+
+.btn-limpiar {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: none;
+  border-radius: 6px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}

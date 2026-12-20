@@ -1,0 +1,375 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.series-card {
+  width: 100%;
+  min-width: 0;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 1.35rem;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.series-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.series-header h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #0f172a;
+}
+
+.series-header .sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.83rem;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.btn-init {
+  padding: 0.55rem 0.95rem;
+  background: #0f172a;
+  color: #ffffff;
+  border: none;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-init:hover:not(:disabled) {
+  background: #1e293b;
+}
+
+.btn-init:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.alerta-ok {
+  padding: 0.65rem 0.85rem;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #15803d;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-bottom: 0.9rem;
+}
+
+.alerta-err {
+  padding: 0.65rem 0.85rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  margin-bottom: 0.9rem;
+}
+
+/* Formulario Nueva Serie */
+.nueva-serie-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(90px, 0.65fr) minmax(140px, 1.1fr) auto;
+  gap: 0.75rem;
+  align-items: end;
+  padding: 0.95rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 1.1rem;
+}
+
+.campo-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.campo-form label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.campo-form select,
+.campo-form input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.inp-serie {
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.btn-agregar {
+  height: 40px;
+  padding: 0 1rem;
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-agregar:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.btn-agregar:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Tabla Escritorio */
+.tabla-wrap {
+  width: 100%;
+}
+
+.tabla-series {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.tabla-series th {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.tabla-series td {
+  padding: 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.tabla-series th.der,
+.tabla-series td.der {
+  text-align: right;
+}
+
+.fila-inactiva {
+  opacity: 0.68;
+  background: #fafafa;
+}
+
+.tipo-pill {
+  display: inline-block;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.tipo-pill.t-00 {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.tipo-pill.t-03 {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.tipo-pill.t-01 {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.serie-codigo {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.95rem;
+  color: #0f172a;
+}
+
+.corr-inline {
+  width: 92px;
+  padding: 0.38rem 0.55rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.preview-num {
+  font-family: 'Courier New', Courier, monospace;
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.badge-estado {
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.badge-estado.activa {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.btn-guardar-corr {
+  padding: 0.42rem 0.8rem;
+  background: #16a34a;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-guardar-corr:hover {
+  background: #15803d;
+}
+
+.vacio-box {
+  padding: 1.25rem;
+  text-align: center;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  color: #475569;
+  font-size: 0.86rem;
+}
+
+/* =========================================================
+   RESPONSIVO MÓVIL (Tarjetas apiladas sin scroll horizontal)
+   ========================================================= */
+@media (max-width: 720px) {
+  .series-card {
+    padding: 1rem 0.9rem;
+    border-radius: 12px;
+  }
+
+  .btn-init {
+    width: 100%;
+    text-align: center;
+    white-space: normal;
+  }
+
+  /* Formulario en 2 filas limpias en móvil */
+  .nueva-serie-form {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    padding: 0.8rem;
+    gap: 0.65rem;
+  }
+
+  .campo-tipo,
+  .btn-agregar {
+    grid-column: 1 / -1;
+  }
+
+  /* Evita zoom automático en inputs/selects al tocar en celular */
+  .campo-form select,
+  .campo-form input,
+  .corr-inline {
+    font-size: 16px;
+  }
+
+  /* Convertir tabla en tarjetas individuales */
+  .tabla-series,
+  .tabla-series tbody,
+  .tabla-series tr,
+  .tabla-series td {
+    display: block;
+    width: 100%;
+  }
+
+  .tabla-series thead {
+    display: none;
+  }
+
+  .tabla-series tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .tabla-series tr {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    padding: 0.65rem 0.85rem;
+  }
+
+  .tabla-series td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: right;
+  }
+
+  .tabla-series td::before {
+    content: attr(data-label);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    text-align: left;
+    flex-shrink: 0;
+  }
+
+  .tabla-series td.td-acciones {
+    border-bottom: none;
+    padding-top: 0.65rem;
+    padding-bottom: 0.1rem;
+  }
+
+  .tabla-series td.td-acciones::before {
+    display: none;
+  }
+
+  .btn-guardar-corr {
+    width: 100%;
+    padding: 0.58rem;
+    font-size: 0.86rem;
+  }
+
+  .corr-inline {
+    width: 110px;
+  }
+}

@@ -1,0 +1,503 @@
+<div class="ordenes-container">
+  <!-- Notificación flotante -->
+  <div
+    *ngIf="aviso() as msg"
+    class="toast-orden"
+    [class.toast-info]="msg.tipo === 'info'"
+    [class.toast-error]="msg.tipo === 'error'"
+  >
+    <span>{{ msg.tipo === 'error' ? '⚠️' : msg.tipo === 'info' ? 'ℹ️' : '✅' }}</span>
+    <span>{{ msg.texto }}</span>
+    <button type="button" class="toast-close" (click)="aviso.set(null)">✕</button>
+  </div>
+
+  <!-- Cabecera: Pestañas Activas vs Finalizadas/Pagadas + Escáner QR -->
+  <div class="ordenes-header-bar">
+    <div class="tabs-ordenes">
+      <button
+        type="button"
+        class="tab-orden-btn"
+        [class.activa]="vistaActual() === 'activas'"
+        (click)="cambiarVista('activas')"
+      >
+        🔧 En Taller / Activas
+        <span class="tab-badge">{{ ordenesActivas().length }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="tab-orden-btn"
+        [class.activa]="vistaActual() === 'finalizadas'"
+        (click)="cambiarVista('finalizadas')"
+      >
+        ✅ Finalizadas / Pagadas
+        <span class="tab-badge">{{ ordenesFinalizadas().length }}</span>
+      </button>
+    </div>
+
+    <div class="escaner-orden-wrap">
+      <app-escaner-codigo
+        [cerrarAlLeer]="true"
+        (codigoDetectado)="onQrOrdenEscaneado($event)"
+      ></app-escaner-codigo>
+    </div>
+  </div>
+
+  <!-- Chips de filtro rápido por etapa (solo en vista activa) -->
+  <div class="chips-etapas" *ngIf="vistaActual() === 'activas'">
+    <button
+      type="button"
+      class="chip-etapa"
+      [class.activo]="estadoFiltro() === ''"
+      (click)="estadoFiltro.set('')"
+    >
+      Todas ({{ ordenesActivas().length }})
+    </button>
+
+    <button
+      type="button"
+      class="chip-etapa"
+      *ngFor="let item of filtrosRapidosActivos"
+      [class.activo]="estadoFiltro() === item.valor"
+      (click)="toggleFiltroRapido(item.valor)"
+    >
+      {{ item.icono }} {{ item.label }}
+      <span class="chip-num">{{ conteoEstadosActivos()[item.valor] || 0 }}</span>
+    </button>
+  </div>
+
+  <!-- Barra de búsqueda y filtros -->
+  <div class="filtros-bar">
+    <input
+      type="text"
+      [ngModel]="buscar()"
+      (ngModelChange)="buscar.set($event)"
+      placeholder="🔍 Buscar por código TRK, cliente, modelo, falla o IMEI..."
+      class="input-buscar"
+    />
+
+    <select
+      [ngModel]="estadoFiltro()"
+      (ngModelChange)="estadoFiltro.set($event)"
+      class="select-estado"
+    >
+      <option value="">Todos los estados</option>
+      <option *ngFor="let est of estados" [value]="est.valor">{{ est.label }}</option>
+    </select>
+
+    <button
+      *ngIf="buscar() || estadoFiltro()"
+      type="button"
+      class="btn-buscar"
+      (click)="buscar.set(''); estadoFiltro.set('')"
+    >
+      Limpiar
+    </button>
+  </div>
+
+  <div *ngIf="error()" class="error-msg">{{ error() }}</div>
+  <div *ngIf="cargando()" class="estado-vacio">Cargando órdenes...</div>
+
+  <div *ngIf="!cargando() && ordenesVisibles().length === 0" class="estado-vacio">
+    {{
+      vistaActual() === 'activas'
+        ? 'No hay órdenes pendientes con este filtro.'
+        : 'No se encontraron órdenes finalizadas o pagadas.'
+    }}
+  </div>
+
+  <!-- Lista de órdenes -->
+  <div class="grid-ordenes" *ngIf="!cargando() && ordenesVisibles().length > 0">
+    <div
+      class="orden-item"
+      *ngFor="let orden of ordenesVisibles()"
+      [class.orden-cancelada-ok]="esPagada(orden)"
+      [class.orden-lista-entregar]="orden.estado === 'listo'"
+    >
+      <div class="orden-top">
+        <div>
+          <div class="tracking-row">
+            <span class="codigo-tracking">{{ orden.codigo_tracking || '#' + orden.id }}</span>
+            <span
+              *ngIf="obtenerTiempoEnTaller(orden) as tiempo"
+              class="badge-tiempo"
+              [class.tiempo-urgente]="tiempo.urgente"
+            >
+              ⏱ {{ tiempo.texto }}
+            </span>
+          </div>
+          <h4 class="equipo-titulo">{{ orden.modelo }}</h4>
+          <small class="equipo-imei" *ngIf="orden.serie_imei">IMEI/Serie: {{ orden.serie_imei }}</small>
+        </div>
+
+        <select
+          class="badge-estado"
+          [ngClass]="'est-' + (orden.estado || 'recibido')"
+          [ngModel]="orden.estado || 'recibido'"
+          (ngModelChange)="cambiarEstado(orden, $event)"
+          [disabled]="actualizandoId() === orden.id"
+        >
+          <option *ngFor="let est of estados" [value]="est.valor">{{ est.label }}</option>
+        </select>
+      </div>
+
+      <div class="orden-info">
+        <p><strong>Cliente:</strong> {{ obtenerNombreCliente(orden) }}</p>
+        <p *ngIf="obtenerTelefonoCliente(orden)">
+          <strong>Teléfono:</strong> {{ obtenerTelefonoCliente(orden) }}
+        </p>
+        <p><strong>Falla:</strong> {{ orden.falla_reportada || '—' }}</p>
+
+        <div class="nota-tecnica-preview" *ngIf="orden.diagnostico_tecnico || orden.solucion_aplicada">
+          <p *ngIf="orden.diagnostico_tecnico">
+            <strong>Diagnóstico:</strong> {{ orden.diagnostico_tecnico }}
+          </p>
+          <p *ngIf="orden.solucion_aplicada">
+            <strong>Solución:</strong> {{ orden.solucion_aplicada }}
+          </p>
+        </div>
+      </div>
+
+      <div class="orden-montos">
+        <span>Total: <strong>S/ {{ orden.costo_total || 0 | number:'1.2-2' }}</strong></span>
+        <span>Pagado: <strong>S/ {{ obtenerPagado(orden) | number:'1.2-2' }}</strong></span>
+        <span class="saldo">Saldo: <strong>S/ {{ obtenerSaldo(orden) | number:'1.2-2' }}</strong></span>
+      </div>
+
+      <div class="orden-acciones">
+        <button type="button" class="btn-detalle" (click)="abrirDetalle(orden)">
+          📸 Estado / Fotos
+          <span class="pill-count" *ngIf="obtenerFotos(orden).length">
+            {{ obtenerFotos(orden).length }}
+          </span>
+        </button>
+
+        <button
+          *ngIf="obtenerSaldo(orden) > 0"
+          type="button"
+          class="btn-cobrar"
+          (click)="irACobrar(orden)"
+        >
+          💵 Cobrar
+        </button>
+
+        <span *ngIf="esPagada(orden)" class="badge-pagado">
+          ✓ PAGADO
+        </span>
+      </div>
+
+      <!-- Acciones rápidas de mostrador -->
+      <div class="acciones-mostrador">
+        <button
+          type="button"
+          class="btn-mostrador btn-wsp-sm"
+          (click)="enviarWhatsAppEstado(orden)"
+          title="Enviar estado por WhatsApp"
+        >
+          💬 {{ orden.estado === 'listo' ? 'Avisar Listo' : 'WhatsApp' }}
+        </button>
+
+        <button
+          type="button"
+          class="btn-mostrador btn-ticket-sm"
+          (click)="reimprimirTicket(orden)"
+          title="Reimprimir ticket térmico con QR"
+        >
+          🖨️ Ticket
+        </button>
+
+        <button
+          type="button"
+          class="btn-mostrador btn-sticker-sm"
+          (click)="imprimirEtiquetaEquipo(orden)"
+          title="Imprimir etiqueta adhesiva 50x25mm"
+        >
+          🏷️ Etiqueta
+        </button>
+
+        <button
+          *ngIf="vistaActual() === 'activas' && (esPagada(orden) || esFinalizada(orden))"
+          type="button"
+          class="btn-mostrador btn-quitar-lista"
+          (click)="quitarDeListaActiva(orden)"
+          title="Quitar de la lista activa"
+        >
+          ✓ Quitar
+        </button>
+
+        <button
+          *ngIf="vistaActual() === 'finalizadas' && !esFinalizada(orden)"
+          type="button"
+          class="btn-mostrador btn-restaurar-sm"
+          (click)="restaurarAListaActiva(orden)"
+          title="Devolver a lista activa"
+        >
+          ↩️ Activar
+        </button>
+
+        <button
+          *ngIf="(esPagada(orden) || esFinalizada(orden)) && puedeEliminarOrden()"
+          type="button"
+          class="btn-mostrador btn-eliminar-sm"
+          (click)="solicitarEliminarOrden(orden)"
+          title="Eliminar orden finalizada o pagada"
+        >
+          🗑️
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de Detalle: Patrón, Actualización de Estado y Fotos (Cámara + Galería) -->
+<div class="modal-backdrop" *ngIf="ordenDetalle() as orden" (click)="cerrarDetalle()">
+  <div class="modal-detalle" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h4>Orden {{ orden.codigo_tracking || '#' + orden.id }}</h4>
+        <small>{{ orden.modelo }} — {{ orden.serie_imei || 'Sin IMEI' }}</small>
+      </div>
+      <div class="modal-header-actions">
+        <button
+          type="button"
+          class="btn-copiar-qr"
+          (click)="copiarEnlaceSeguimiento(orden)"
+          title="Copiar enlace público de seguimiento QR"
+        >
+          🔗 Copiar QR Link
+        </button>
+        <button type="button" class="btn-cerrar" (click)="cerrarDetalle()">✕</button>
+      </div>
+    </div>
+
+    <div class="modal-body">
+      <div class="bloque-info">
+        <p><strong>Cliente:</strong> {{ obtenerNombreCliente(orden) }}</p>
+        <p><strong>Falla reportada:</strong> {{ orden.falla_reportada || '—' }}</p>
+        <p *ngIf="orden.accesorios_dejados">
+          <strong>Accesorios / Obs.:</strong> {{ orden.accesorios_dejados }}
+        </p>
+      </div>
+
+      <!-- Actualizar Estado, Diagnóstico, Solución y Subir Fotos (Cámara o Galería) -->
+      <div class="bloque-avance">
+        <span class="label-sec">🛠️ Actualizar Estado y Fotos de Avance</span>
+
+        <div class="grid-avance-2">
+          <div class="campo-avance">
+            <label>Estado de la orden</label>
+            <select [(ngModel)]="estadoEdit">
+              <option *ngFor="let est of estados" [value]="est.valor">{{ est.label }}</option>
+            </select>
+          </div>
+
+          <div class="campo-avance">
+            <label>Costo Total (S/)</label>
+            <input type="number" step="0.50" min="0" [(ngModel)]="costoTotalEdit" />
+          </div>
+        </div>
+
+        <div class="campo-avance">
+          <label>Diagnóstico técnico</label>
+          <textarea
+            rows="2"
+            [(ngModel)]="diagnosticoEdit"
+            placeholder="Ej: Corto en línea principal / Módulo de pantalla dañado..."
+          ></textarea>
+        </div>
+
+        <div class="campo-avance">
+          <label>Solución aplicada / Avance del trabajo</label>
+          <textarea
+            rows="2"
+            [(ngModel)]="solucionEdit"
+            placeholder="Ej: Reconstrucción de pista, cambio de pantalla original y pruebas..."
+          ></textarea>
+        </div>
+
+        <div class="campo-avance">
+          <div class="header-fotos-avance">
+            <label>Evidencia del avance ({{ fotosAvanceFiles.length }}/{{ maxFotosAvance }})</label>
+          </div>
+
+          <div class="acciones-foto-avance">
+            <!-- Opción 1: Cámara directa en celular/tablet -->
+            <label
+              class="btn-foto-opcion btn-foto-camara"
+              [class.deshabilitado]="fotosAvanceFiles.length >= maxFotosAvance"
+            >
+              📷 Tomar foto
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                [disabled]="fotosAvanceFiles.length >= maxFotosAvance"
+                (change)="onFotosAvanceSeleccionadas($event)"
+              />
+            </label>
+
+            <!-- Opción 2: Seleccionar de galería -->
+            <label
+              class="btn-foto-opcion btn-foto-galeria"
+              [class.deshabilitado]="fotosAvanceFiles.length >= maxFotosAvance"
+            >
+              🖼️ De la galería
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                [disabled]="fotosAvanceFiles.length >= maxFotosAvance"
+                (change)="onFotosAvanceSeleccionadas($event)"
+              />
+            </label>
+
+            <!-- Opción 3: Visor en vivo para Webcam / Microscopio PC -->
+            <button
+              type="button"
+              class="btn-foto-opcion btn-foto-webcam"
+              [disabled]="fotosAvanceFiles.length >= maxFotosAvance"
+              (click)="camaraActiva() ? cerrarCamaraDirecta() : abrirCamaraDirecta()"
+            >
+              {{ camaraActiva() ? '✕ Cerrar cámara' : '🎥 Cámara PC' }}
+            </button>
+          </div>
+
+          <p *ngIf="errorCamara()" class="error-camara">{{ errorCamara() }}</p>
+
+          <!-- Visor WebRTC en vivo -->
+          <div class="visor-camara-box" *ngIf="camaraActiva()">
+            <video #videoCamara autoplay playsinline muted></video>
+            <div class="visor-camara-controles">
+              <button type="button" class="btn-capturar-ahora" (click)="capturarDesdeCamara()">
+                📸 Capturar foto ahora
+              </button>
+              <button type="button" class="btn-cancelar-cam" (click)="cerrarCamaraDirecta()">
+                Listo
+              </button>
+            </div>
+          </div>
+
+          <!-- Vista previa de fotos listas para subir -->
+          <div class="preview-avance-grid" *ngIf="previewsAvance().length > 0">
+            <div class="preview-avance-item" *ngFor="let src of previewsAvance(); let i = index">
+              <img [src]="src" alt="Vista previa avance" />
+              <button type="button" (click)="quitarFotoAvancePreview(i)" title="Quitar foto">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn-guardar-avance"
+          [disabled]="guardandoAvance()"
+          (click)="guardarAvanceOrden()"
+        >
+          {{ guardandoAvance() ? 'Subiendo avance y fotos...' : '💾 Guardar Estado y Fotos de Avance' }}
+        </button>
+      </div>
+
+      <!-- Seguridad: PIN y Patrón en solo lectura -->
+      <div class="bloque-seguridad">
+        <div>
+          <span class="label-sec">PIN / Contraseña</span>
+          <p class="valor-pin">{{ orden.clave_patron || orden.clave_equipo || 'Sin clave registrada' }}</p>
+        </div>
+
+        <div class="patron-box">
+          <span class="label-sec">Patrón de Desbloqueo</span>
+          <app-patron-desbloqueo
+            *ngIf="orden.patron_desbloqueo; else sinPatron"
+            [patron]="orden.patron_desbloqueo"
+            [soloLectura]="true"
+          ></app-patron-desbloqueo>
+          <ng-template #sinPatron>
+            <p class="texto-vacio">No registrado</p>
+          </ng-template>
+        </div>
+      </div>
+
+      <!-- Galería de Evidencia Fotográfica (Recepción + Avance + Entrega) -->
+      <div class="bloque-fotos">
+        <span class="label-sec">
+          Evidencia Fotográfica Guardada ({{ obtenerEvidencias(orden).length }})
+        </span>
+
+        <div class="grid-evidencias" *ngIf="obtenerEvidencias(orden).length > 0; else sinFotos">
+          <div
+            class="thumb-evidencia"
+            *ngFor="let ev of obtenerEvidencias(orden)"
+            (click)="fotoAmpliada.set(ev.url)"
+          >
+            <img [src]="ev.url" alt="Evidencia del equipo" loading="lazy" />
+            <span class="etapa-tag">{{ ev.etapa }}</span>
+          </div>
+        </div>
+
+        <ng-template #sinFotos>
+          <p class="texto-vacio">No se adjuntaron fotos aún.</p>
+        </ng-template>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox para ver la foto a pantalla completa -->
+<div class="lightbox-backdrop" *ngIf="fotoAmpliada() as foto" (click)="fotoAmpliada.set(null)">
+  <button type="button" class="lightbox-cerrar" (click)="fotoAmpliada.set(null)">✕</button>
+  <img [src]="foto" alt="Evidencia ampliada" (click)="$event.stopPropagation()" />
+</div>
+
+<!-- Modal Personalizado de Confirmación de Eliminación -->
+<div
+  class="modal-confirm-backdrop"
+  *ngIf="ordenAEliminar() as ordenDel"
+  (click)="cancelarEliminacionOrden()"
+>
+  <div class="modal-confirm-card" (click)="$event.stopPropagation()">
+    <div class="confirm-icon-danger">🗑️</div>
+    <h4>¿Eliminar orden permanentemente?</h4>
+    <p class="confirm-sub">
+      Se borrará el registro y sus evidencias fotográficas. Esta acción no se puede deshacer.
+    </p>
+
+    <div class="confirm-resumen-box">
+      <div class="confirm-fila">
+        <span>Orden:</span>
+        <strong>{{ ordenDel.codigo_tracking || '#' + ordenDel.id }}</strong>
+      </div>
+      <div class="confirm-fila">
+        <span>Equipo:</span>
+        <strong>{{ ordenDel.modelo }}</strong>
+      </div>
+      <div class="confirm-fila">
+        <span>Cliente:</span>
+        <span>{{ obtenerNombreCliente(ordenDel) }}</span>
+      </div>
+      <div class="confirm-fila">
+        <span>Total:</span>
+        <strong>S/ {{ ordenDel.costo_total || 0 | number:'1.2-2' }}</strong>
+      </div>
+    </div>
+
+    <div class="confirm-acciones">
+      <button
+        type="button"
+        class="btn-confirm-cancelar"
+        [disabled]="eliminandoOrden()"
+        (click)="cancelarEliminacionOrden()"
+      >
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="btn-confirm-eliminar"
+        [disabled]="eliminandoOrden()"
+        (click)="confirmarEliminacionOrden()"
+      >
+        {{ eliminandoOrden() ? 'Eliminando...' : 'Sí, eliminar orden' }}
+      </button>
+    </div>
+  </div>
+</div>

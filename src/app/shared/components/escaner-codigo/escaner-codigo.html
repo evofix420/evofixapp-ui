@@ -1,0 +1,51 @@
+<div class="escaner-wrapper">
+  <div class="escaner-header">
+    <button type="button" class="btn-toggle" (click)="alternarEscaner()">
+      {{ activo() ? '✖ Cerrar Escáner' : '📷 Escanear QR / Código de Barras' }}
+    </button>
+
+    <button
+      *ngIf="activo() && linternaDisponible()"
+      type="button"
+      class="btn-linterna"
+      [class.encendida]="linternaActiva()"
+      (click)="toggleLinterna()"
+    >
+      {{ linternaActiva() ? '🔦 Apagar Luz' : '💡 Linterna' }}
+    </button>
+
+    <select
+      *ngIf="activo() && camaras().length > 1"
+      [value]="camaraSeleccionada()?.deviceId || ''"
+      (change)="seleccionarCamara($event)"
+      class="select-cam"
+    >
+      <option
+        *ngFor="let cam of camaras(); let i = index"
+        [value]="cam.deviceId"
+        [selected]="cam.deviceId === camaraSeleccionada()?.deviceId"
+      >
+        {{ cam.label || 'Cámara ' + (i + 1) }}
+      </option>
+    </select>
+  </div>
+
+  <div class="visor-scanner" [class.flash-ok]="lecturaReciente()" *ngIf="activo()">
+    <zxing-scanner
+      [device]="camaraSeleccionada()"
+      [formats]="formatosPermitidos"
+      [videoConstraints]="videoConstraints"
+      [tryHarder]="true"
+      [timeBetweenScans]="180"
+      (camerasFound)="onCamarasEncontradas($event)"
+      (scanSuccess)="onCodigoLeido($event)"
+      (permissionResponse)="onPermiso($event)"
+    ></zxing-scanner>
+    <div class="guia-laser"></div>
+    <span class="badge-leido" *ngIf="lecturaReciente()">✓ Código leído (+1)</span>
+  </div>
+
+  <div *ngIf="sinPermiso()" class="alerta-permiso">
+    Permiso de cámara denegado. Habilítalo en el navegador o escribe el código manualmente.
+  </div>
+</div>

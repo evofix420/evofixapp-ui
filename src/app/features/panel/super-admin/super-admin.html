@@ -1,0 +1,375 @@
+<div class="sa-layout">
+  <!-- KPIs Globales -->
+  <div class="sa-kpis">
+    <div class="kpi-box">
+      <span>Talleres Registrados</span>
+      <strong>{{ talleres().length }}</strong>
+    </div>
+    <div class="kpi-box verde">
+      <span>Talleres Activos</span>
+      <strong>{{ totalActivos() }}</strong>
+    </div>
+    <div class="kpi-box azul">
+      <span>Órdenes Totales</span>
+      <strong>{{ totalOrdenesGlobal() }}</strong>
+    </div>
+    <div class="kpi-box morado">
+      <span>Tickets Emitidos</span>
+      <strong>{{ totalVentasGlobal() }}</strong>
+    </div>
+  </div>
+
+  <!-- Crear Nuevo Taller Cliente -->
+  <form class="sa-card" (ngSubmit)="registrarTaller()">
+    <h3>👑 Alta Rápida de Taller Cliente (SaaS)</h3>
+    <p class="sub">Crea el taller, su administrador y sus series NV01 / B001 / F001 en un solo paso.</p>
+
+    <div *ngIf="exito()" class="alerta-ok">✓ {{ exito() }}</div>
+    <div *ngIf="error()" class="alerta-err">⚠️ {{ error() }}</div>
+
+    <div class="sa-form-grid">
+      <div class="campo-sa">
+        <label for="saNombreComercial">Nombre Comercial del Taller *</label>
+        <input
+          id="saNombreComercial"
+          type="text"
+          [(ngModel)]="nuevoTaller.nombre_comercial"
+          name="nombre_comercial"
+          placeholder="Ej: TechFix Perú"
+          required
+        />
+      </div>
+
+      <div class="campo-sa">
+        <label for="saRuc">RUC (11 dígitos)</label>
+        <div class="ruc-row">
+          <input
+            id="saRuc"
+            type="text"
+            maxlength="11"
+            inputmode="numeric"
+            [(ngModel)]="nuevoTaller.ruc"
+            name="ruc"
+            placeholder="20601234567"
+          />
+          <button
+            type="button"
+            class="btn-ruc"
+            (click)="consultarRucNuevo()"
+            [disabled]="consultandoRuc() || nuevoTaller.ruc.trim().length !== 11"
+          >
+            {{ consultandoRuc() ? '...' : 'SUNAT' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="campo-sa">
+        <label for="saTelefono">Teléfono / WhatsApp</label>
+        <input
+          id="saTelefono"
+          type="tel"
+          [(ngModel)]="nuevoTaller.telefono"
+          name="telefono"
+          placeholder="966123456"
+        />
+      </div>
+
+      <div class="campo-sa">
+        <label for="saDireccion">Dirección</label>
+        <input
+          id="saDireccion"
+          type="text"
+          [(ngModel)]="nuevoTaller.direccion"
+          name="direccion"
+          placeholder="Av. Mariscal Cáceres 450"
+        />
+      </div>
+
+      <div class="campo-sa">
+        <label for="saAdminNombres">Nombres del Dueño (Admin) *</label>
+        <input
+          id="saAdminNombres"
+          type="text"
+          [(ngModel)]="nuevoTaller.admin_nombres"
+          name="admin_nombres"
+          placeholder="Carlos"
+          required
+        />
+      </div>
+
+      <div class="campo-sa">
+        <label for="saAdminApellidos">Apellidos del Dueño</label>
+        <input
+          id="saAdminApellidos"
+          type="text"
+          [(ngModel)]="nuevoTaller.admin_apellidos"
+          name="admin_apellidos"
+          placeholder="Quispe"
+        />
+      </div>
+
+      <div class="campo-sa">
+        <label for="saAdminEmail">Correo de Acceso Admin *</label>
+        <input
+          id="saAdminEmail"
+          type="email"
+          autocomplete="off"
+          [(ngModel)]="nuevoTaller.admin_email"
+          name="admin_email"
+          placeholder="dueno@taller.pe"
+          required
+        />
+      </div>
+
+      <div class="campo-sa">
+        <label for="saAdminPass">Contraseña Inicial *</label>
+        <input
+          id="saAdminPass"
+          type="password"
+          autocomplete="new-password"
+          [(ngModel)]="nuevoTaller.admin_password"
+          name="admin_password"
+          placeholder="Mín. 6 caracteres"
+          required
+        />
+      </div>
+    </div>
+
+    <button type="submit" class="btn-crear-taller" [disabled]="creando()">
+      {{ creando() ? 'Creando taller...' : '⚡ Crear Taller y Activar Cuenta' }}
+    </button>
+  </form>
+
+  <!-- Listado de Talleres -->
+  <div class="sa-card">
+    <div class="lista-head">
+      <h3>🏢 Talleres en la Plataforma</h3>
+      <input
+        type="search"
+        class="buscador-sa"
+        [ngModel]="filtro()"
+        (ngModelChange)="filtro.set($event)"
+        placeholder="Buscar por taller, RUC o correo..."
+      />
+    </div>
+
+    <p class="estado-sa-msg" *ngIf="cargando() && talleres().length === 0">
+      Cargando talleres registrados...
+    </p>
+    <p class="estado-sa-msg" *ngIf="!cargando() && talleresFiltrados().length === 0">
+      No se encontraron talleres que coincidan con la búsqueda.
+    </p>
+
+    <div class="talleres-grid" *ngIf="talleresFiltrados().length > 0">
+      <div class="taller-item" *ngFor="let t of talleresFiltrados()" [class.suspendido]="!t.activo">
+        <div class="taller-top">
+          <div>
+            <h4>{{ t.nombre_comercial }}</h4>
+            <small>RUC: {{ t.ruc || 'Sin RUC' }} · Tel: {{ t.telefono || '-' }}</small>
+          </div>
+          <span class="pill-estado" [class.activo]="t.activo">
+            {{ t.activo ? '● Activo' : '○ Suspendido' }}
+          </span>
+        </div>
+
+        <div class="taller-admin-info" *ngIf="t.admin">
+          <span>👤 <strong>{{ t.admin.nombre }}</strong></span>
+          <span>✉️ {{ t.admin.email }}</span>
+        </div>
+
+        <div class="taller-metricas">
+          <span>👥 {{ t.total_usuarios }} usuarios</span>
+          <span>📋 {{ t.total_ordenes }} órdenes</span>
+          <span>🧾 {{ t.total_ventas }} ventas</span>
+        </div>
+
+        <div class="taller-acciones">
+          <button
+            type="button"
+            class="btn-sa-clave"
+            [disabled]="!t.admin?.id"
+            (click)="abrirModalClaveAdmin(t)"
+          >
+            🔑 Clave Admin
+          </button>
+          <button
+            type="button"
+            class="btn-sa-estado"
+            [class.suspender]="t.activo"
+            [disabled]="procesandoEstado() || t.id === auth.usuarioActual()?.taller_id"
+            (click)="toggleTallerActivo(t)"
+          >
+            {{ t.id === auth.usuarioActual()?.taller_id ? 'Taller Principal' : (t.activo ? 'Suspender' : 'Activar') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Restablecer contraseña del administrador -->
+<div class="modal-sa-backdrop" *ngIf="tallerClave() as tc" (click)="cerrarModalClaveAdmin()">
+  <div
+    class="modal-sa-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloClaveSa"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-sa-head">
+      <div>
+        <h4 id="tituloClaveSa">🔑 Clave de Administrador</h4>
+        <p>{{ tc.nombre_comercial }} · {{ tc.admin?.email }}</p>
+      </div>
+      <button
+        type="button"
+        class="modal-sa-close"
+        (click)="cerrarModalClaveAdmin()"
+        [disabled]="guardandoClave()"
+        aria-label="Cerrar"
+      >
+        ✕
+      </button>
+    </div>
+
+    <form class="modal-sa-body" (ngSubmit)="guardarNuevaClaveAdmin()" novalidate>
+      <div class="modal-sa-tools">
+        <button type="button" class="btn-sa-gen" (click)="generarClaveTemporal()">
+          ⚡ Generar clave
+        </button>
+        <button
+          type="button"
+          class="btn-sa-gen"
+          *ngIf="nuevaClaveAdmin().trim().length >= 6"
+          (click)="copiarClave()"
+        >
+          {{ claveCopiada() ? '✓ Copiada' : '📋 Copiar' }}
+        </button>
+      </div>
+
+      <div class="modal-sa-field">
+        <label for="saNuevaClave">Nueva contraseña</label>
+        <div class="modal-sa-input-wrap">
+          <input
+            id="saNuevaClave"
+            name="nuevaClaveSa"
+            [type]="mostrarNuevaClave() ? 'text' : 'password'"
+            autocomplete="new-password"
+            [ngModel]="nuevaClaveAdmin()"
+            (ngModelChange)="onCampoClaveChange('nueva', $event)"
+            placeholder="Mínimo 6 caracteres"
+          />
+          <button
+            type="button"
+            class="modal-sa-eye"
+            (click)="mostrarNuevaClave.set(!mostrarNuevaClave())"
+            [attr.aria-label]="mostrarNuevaClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          >
+            {{ mostrarNuevaClave() ? '🙈' : '👁️' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-sa-field">
+        <label for="saConfirmClave">Confirmar contraseña</label>
+        <div class="modal-sa-input-wrap">
+          <input
+            id="saConfirmClave"
+            name="confirmarClaveSa"
+            [type]="mostrarConfirmarClave() ? 'text' : 'password'"
+            autocomplete="new-password"
+            [ngModel]="confirmarClaveAdmin()"
+            (ngModelChange)="onCampoClaveChange('confirmar', $event)"
+            placeholder="Repite la nueva contraseña"
+          />
+          <button
+            type="button"
+            class="modal-sa-eye"
+            (click)="mostrarConfirmarClave.set(!mostrarConfirmarClave())"
+            [attr.aria-label]="mostrarConfirmarClave() ? 'Ocultar confirmación' : 'Mostrar confirmación'"
+          >
+            {{ mostrarConfirmarClave() ? '🙈' : '👁️' }}
+          </button>
+        </div>
+        <small
+          class="modal-sa-mismatch"
+          *ngIf="confirmarClaveAdmin() && nuevaClaveAdmin().trim() !== confirmarClaveAdmin().trim()"
+        >
+          Las contraseñas aún no coinciden.
+        </small>
+      </div>
+
+      <div class="modal-sa-msg err" *ngIf="errorClave()" role="alert">⚠️ {{ errorClave() }}</div>
+      <div class="modal-sa-msg ok" *ngIf="exitoClave()" role="status">✓ {{ exitoClave() }}</div>
+
+      <div class="modal-sa-actions">
+        <button
+          type="button"
+          class="modal-sa-btn sec"
+          (click)="cerrarModalClaveAdmin()"
+          [disabled]="guardandoClave()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          class="modal-sa-btn prim"
+          [disabled]="guardandoClave() || !!exitoClave()"
+        >
+          {{ guardandoClave() ? 'Guardando...' : 'Guardar clave' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Confirmar suspensión de taller -->
+<div class="modal-sa-backdrop" *ngIf="tallerSuspender() as ts" (click)="cerrarModalSuspension()">
+  <div
+    class="modal-sa-card modal-sa-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloSuspenderSa"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-sa-head">
+      <div>
+        <h4 id="tituloSuspenderSa">Suspender taller</h4>
+        <p>{{ ts.nombre_comercial }}</p>
+      </div>
+      <button
+        type="button"
+        class="modal-sa-close"
+        (click)="cerrarModalSuspension()"
+        [disabled]="procesandoEstado()"
+        aria-label="Cerrar"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="modal-sa-body">
+      <p class="modal-sa-warn">
+        Los <strong>{{ ts.total_usuarios }}</strong> usuarios de este taller no podrán iniciar sesión hasta que lo reactives. Sus órdenes, ventas e historial se conservan intactos.
+      </p>
+      <div class="modal-sa-actions">
+        <button
+          type="button"
+          class="modal-sa-btn sec"
+          (click)="cerrarModalSuspension()"
+          [disabled]="procesandoEstado()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="modal-sa-btn danger"
+          (click)="confirmarSuspension()"
+          [disabled]="procesandoEstado()"
+        >
+          {{ procesandoEstado() ? 'Suspendiendo...' : 'Sí, suspender' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

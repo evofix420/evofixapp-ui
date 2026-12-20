@@ -1,0 +1,530 @@
+<div class="cli-card">
+  <div class="cli-header">
+    <div class="cli-titulo">
+      <h3>Directorio de Clientes</h3>
+      <small>DNI/RUC con consulta RENIEC/SUNAT, historial, etiquetas y WhatsApp rápido</small>
+    </div>
+    <div class="cli-header-btns">
+      <button
+        type="button"
+        class="btn-csv"
+        [disabled]="exportando() || total() === 0"
+        (click)="exportarCsv()"
+      >
+        {{ exportando() ? 'Exportando...' : '↓ CSV' }}
+      </button>
+      <button type="button" class="btn-nuevo" (click)="abrirModalNuevo()">
+        + Nuevo Cliente
+      </button>
+    </div>
+  </div>
+
+  <!-- Buscador + Filtros -->
+  <div class="filtros-bar">
+    <input
+      type="search"
+      enterkeyhint="search"
+      [ngModel]="busqueda"
+      (ngModelChange)="onBusquedaChange($event)"
+      (keyup.enter)="aplicarBusquedaManual()"
+      placeholder="🔍 Buscar DNI, RUC, nombre, teléfono o correo..."
+    />
+    <button type="button" class="btn-buscar" (click)="aplicarBusquedaManual()">Buscar</button>
+  </div>
+
+  <div class="filtros-extra">
+    <div class="chips-doc">
+      <button type="button" class="chip" [class.activo]="filtroTipoDoc() === ''" (click)="seleccionarFiltroDoc('')">Todos</button>
+      <button type="button" class="chip" [class.activo]="filtroTipoDoc() === '1'" (click)="seleccionarFiltroDoc('1')">DNI</button>
+      <button type="button" class="chip" [class.activo]="filtroTipoDoc() === '6'" (click)="seleccionarFiltroDoc('6')">RUC</button>
+      <button type="button" class="chip" [class.activo]="filtroTipoDoc() === '4'" (click)="seleccionarFiltroDoc('4')">CE</button>
+    </div>
+
+    <div class="filtros-selects">
+      <select [ngModel]="filtroTipoCliente()" (ngModelChange)="seleccionarFiltroTipoCliente($event)" aria-label="Filtrar por tipo de cliente">
+        <option value="">Todos los tipos</option>
+        <option value="final">Cliente final</option>
+        <option value="tecnico">Técnico / Gremio</option>
+        <option value="empresa">Empresa</option>
+        <option value="frecuente">Frecuente</option>
+      </select>
+
+      <select [ngModel]="filtroActivo()" (ngModelChange)="seleccionarFiltroEstado($event)" aria-label="Filtrar por estado">
+        <option value="todos">Todos los estados</option>
+        <option value="true">Solo activos</option>
+        <option value="false">Solo inactivos</option>
+      </select>
+
+      <button type="button" class="btn-limpiar" *ngIf="tieneFiltrosActivos()" (click)="limpiarFiltros()">
+        Limpiar
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="exitoLista()" class="alerta-cli ok" role="status">✓ {{ exitoLista() }}</div>
+  <div *ngIf="errorLista()" class="alerta-cli err" role="alert">⚠️ {{ errorLista() }}</div>
+
+  <div *ngIf="cargando()" class="info-msg">Cargando clientes...</div>
+
+  <div class="tabla-responsive" *ngIf="!cargando()">
+    <table>
+      <thead>
+        <tr>
+          <th>Documento</th>
+          <th>Cliente / Razón Social</th>
+          <th>Contacto</th>
+          <th>Ubicación / Correo</th>
+          <th class="der">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let cli of clientes()" [class.inactivo]="cli.activo === false">
+          <td data-label="Documento">
+            <div class="doc-celda">
+              <span class="badge-doc">{{ etiquetaDoc(cli.tipo_doc_codigo) }}</span>
+              <strong>{{ cli.numero_documento }}</strong>
+            </div>
+          </td>
+          <td data-label="Cliente" class="col-cliente">
+            <div class="nombre-row">
+              <strong>{{ nombreMostrar(cli) || '—' }}</strong>
+              <span class="pill-tipo" [attr.data-tipo]="cli.tipo_cliente || 'final'">
+                {{ etiquetaTipoCliente(cli.tipo_cliente) }}
+              </span>
+              <span class="pill-inactivo" *ngIf="cli.activo === false">Inactivo</span>
+            </div>
+            <div class="sub-text nota-preview" *ngIf="cli.notas">📝 {{ cli.notas }}</div>
+          </td>
+          <td data-label="Contacto">
+            <div class="tel-celda" *ngIf="cli.telefono; else sinTel">
+              <span>{{ cli.telefono }}</span>
+              <a
+                class="btn-wa"
+                [href]="urlWhatsApp(cli)"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Escribir por WhatsApp"
+              >
+                WhatsApp ↗
+              </a>
+            </div>
+            <ng-template #sinTel><span class="sub-text">—</span></ng-template>
+            <div class="sub-text" *ngIf="cli.telefono_secundario">Alt: {{ cli.telefono_secundario }}</div>
+          </td>
+          <td data-label="Ubicación / Correo">
+            <div class="ubi-texto">{{ cli.direccion || '—' }}</div>
+            <div class="sub-text" *ngIf="cli.distrito">
+              {{ cli.distrito }}<ng-container *ngIf="cli.ubigeo"> · {{ cli.ubigeo }}</ng-container>
+            </div>
+            <div class="sub-text" *ngIf="cli.email">{{ cli.email }}</div>
+          </td>
+          <td data-label="Acciones" class="acciones">
+            <div class="acciones-grupo">
+              <ng-container *ngIf="habilitarAtajos && cli.activo !== false">
+                <button type="button" class="btn-mini orden" (click)="emitirNuevaOrden(cli)">+ Orden</button>
+                <button type="button" class="btn-mini pos" (click)="emitirEnviarAPos(cli)">POS</button>
+              </ng-container>
+              <button type="button" class="btn-mini hist" (click)="abrirHistorial(cli)">Historial</button>
+              <button type="button" class="btn-mini edit" (click)="abrirModalEditar(cli)">Editar</button>
+              <button
+                *ngIf="puedeGestionarEstado()"
+                type="button"
+                class="btn-mini estado"
+                [disabled]="cambiandoEstadoId() === cli.id"
+                (click)="alternarEstado(cli)"
+              >
+                {{ cli.activo === false ? 'Activar' : 'Inactivar' }}
+              </button>
+              <button
+                *ngIf="puedeGestionarEstado()"
+                type="button"
+                class="btn-mini del"
+                (click)="abrirModalEliminar(cli)"
+              >
+                Eliminar
+              </button>
+            </div>
+          </td>
+        </tr>
+        <tr *ngIf="clientes().length === 0 && !errorLista()" class="fila-vacia">
+          <td colspan="5" class="vacio">No se encontraron clientes con estos filtros.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Paginación -->
+  <div class="paginacion-bar" *ngIf="total() > 0 && !cargando()">
+    <span class="pag-info">{{ total() }} cliente{{ total() === 1 ? '' : 's' }} · Página {{ pagina() }} de {{ totalPaginas() }}</span>
+    <div class="pag-btns" *ngIf="totalPaginas() > 1">
+      <button type="button" class="btn-pag" [disabled]="pagina() <= 1" (click)="cambiarPagina(-1)">← Anterior</button>
+      <button type="button" class="btn-pag" [disabled]="pagina() >= totalPaginas()" (click)="cambiarPagina(1)">Siguiente →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Crear / Editar Cliente -->
+<div class="modal-overlay" *ngIf="modalAbierto()" (click)="cerrarModalCliente()">
+  <form
+    class="modal-box"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloModalCli"
+    (click)="$event.stopPropagation()"
+    (ngSubmit)="guardar()"
+    novalidate
+  >
+    <div class="modal-head">
+      <h4 id="tituloModalCli">{{ editandoId() ? 'Editar Cliente' : 'Registrar Nuevo Cliente' }}</h4>
+      <button
+        type="button"
+        class="btn-cerrar-modal"
+        [disabled]="guardando()"
+        (click)="cerrarModalCliente()"
+        aria-label="Cerrar"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="grid-doc">
+        <div class="campo">
+          <label for="cliTipoDoc">Tipo de Documento</label>
+          <select
+            id="cliTipoDoc"
+            name="tipo_doc_codigo"
+            [ngModel]="form.tipo_doc_codigo"
+            (ngModelChange)="onTipoDocChange($event)"
+          >
+            <option value="1">DNI (8 dígitos)</option>
+            <option value="6">RUC (11 dígitos)</option>
+            <option value="4">Carné Extranjería</option>
+          </select>
+        </div>
+
+        <div class="campo">
+          <label for="cliNumDoc">N° Documento *</label>
+          <div class="doc-input-row">
+            <input
+              id="cliNumDoc"
+              name="numero_documento"
+              type="text"
+              [attr.inputmode]="form.tipo_doc_codigo === '4' ? 'text' : 'numeric'"
+              [attr.maxlength]="maxLenDocumento()"
+              autocomplete="off"
+              [value]="form.numero_documento"
+              (input)="onDocumentoDomInput($event)"
+              (blur)="onDocumentoBlur()"
+              (keydown.enter)="onDocumentoEnter($event)"
+              [placeholder]="placeholderDocumento()"
+            />
+            <button
+              type="button"
+              class="btn-buscar-doc"
+              [disabled]="buscandoDoc() || !documentoListoParaBuscar()"
+              (click)="buscarDocumento()"
+            >
+              {{ etiquetaBotonBuscarDoc() }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aviso de duplicado con acción directa -->
+      <div class="aviso-duplicado" *ngIf="duplicadoEncontrado() as dup" role="alert">
+        <div>
+          <strong>Documento ya registrado:</strong> {{ dup.nombre_completo || dup.numero_documento }}
+          <span class="dup-estado" *ngIf="!dup.activo">(Inactivo)</span>
+        </div>
+        <button type="button" class="btn-editar-dup" (click)="editarDuplicado()">
+          Editar cliente existente
+        </button>
+      </div>
+
+      <!-- Confirmación de consulta RENIEC/SUNAT y estado fiscal -->
+      <div class="info-consulta" *ngIf="infoConsulta() || estadoSunat() || condicionSunat()">
+        <span *ngIf="infoConsulta()">✓ {{ infoConsulta() }}</span>
+        <span class="sunat-badge" *ngIf="estadoSunat()">{{ estadoSunat() }}</span>
+        <span class="sunat-badge" *ngIf="condicionSunat()">{{ condicionSunat() }}</span>
+      </div>
+
+      <ng-container *ngIf="form.tipo_doc_codigo !== '6'">
+        <div class="campo">
+          <label for="cliNombres">Nombres *</label>
+          <input id="cliNombres" name="nombres" type="text" [(ngModel)]="form.nombres" required />
+        </div>
+        <div class="grid-2">
+          <div class="campo">
+            <label for="cliApPat">Apellido Paterno</label>
+            <input id="cliApPat" name="apellido_paterno" type="text" [(ngModel)]="form.apellido_paterno" />
+          </div>
+          <div class="campo">
+            <label for="cliApMat">Apellido Materno</label>
+            <input id="cliApMat" name="apellido_materno" type="text" [(ngModel)]="form.apellido_materno" />
+          </div>
+        </div>
+      </ng-container>
+
+      <div class="campo" *ngIf="form.tipo_doc_codigo === '6'">
+        <label for="cliRazon">Razón Social *</label>
+        <input id="cliRazon" name="razon_social" type="text" [(ngModel)]="form.razon_social" required />
+      </div>
+
+      <div class="grid-2">
+        <div class="campo">
+          <label for="cliTipoCli">Etiqueta / Tipo de Cliente</label>
+          <select id="cliTipoCli" name="tipo_cliente" [(ngModel)]="form.tipo_cliente">
+            <option value="final">Cliente Final</option>
+            <option value="tecnico">Técnico / Gremio</option>
+            <option value="empresa">Empresa</option>
+            <option value="frecuente">Frecuente</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="cliTel">Teléfono / WhatsApp</label>
+          <input id="cliTel" name="telefono" type="tel" [(ngModel)]="form.telefono" placeholder="966123456" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="campo">
+          <label for="cliEmail">Correo Electrónico</label>
+          <input id="cliEmail" name="email" type="email" [(ngModel)]="form.email" placeholder="cliente@correo.com" />
+        </div>
+        <div class="campo">
+          <label for="cliDir">Dirección</label>
+          <input id="cliDir" name="direccion" type="text" [(ngModel)]="form.direccion" placeholder="Av. / Jr. / Referencia" />
+        </div>
+      </div>
+
+      <!-- Sección colapsable de datos adicionales -->
+      <button type="button" class="btn-toggle-extras" (click)="mostrarExtras.set(!mostrarExtras())">
+        {{ mostrarExtras() ? '− Ocultar datos adicionales' : '+ Más datos (tel. alt., distrito, ubigeo, notas)' }}
+      </button>
+
+      <div class="extras-box" *ngIf="mostrarExtras()">
+        <div class="grid-3">
+          <div class="campo">
+            <label for="cliTelSec">Tel. Secundario</label>
+            <input id="cliTelSec" name="telefono_secundario" type="tel" [(ngModel)]="form.telefono_secundario" placeholder="Familiar / alt." />
+          </div>
+          <div class="campo">
+            <label for="cliDistrito">Distrito</label>
+            <input id="cliDistrito" name="distrito" type="text" [(ngModel)]="form.distrito" placeholder="Ej: Ayacucho" />
+          </div>
+          <div class="campo">
+            <label for="cliUbigeo">Ubigeo (6 díg.)</label>
+            <input
+              id="cliUbigeo"
+              name="ubigeo"
+              type="text"
+              inputmode="numeric"
+              maxlength="6"
+              [value]="form.ubigeo"
+              (input)="onUbigeoDomInput($event)"
+              placeholder="050101"
+            />
+          </div>
+        </div>
+        <div class="campo">
+          <label for="cliNotas">Notas internas (solo visibles en panel)</label>
+          <textarea
+            id="cliNotas"
+            name="notas"
+            rows="2"
+            maxlength="1000"
+            [(ngModel)]="form.notas"
+            placeholder="Ej: Prefiere boleta, tarifa gremio, recoge su hermano..."
+          ></textarea>
+        </div>
+      </div>
+
+      <div *ngIf="errorModal()" class="error-msg" role="alert">⚠️ {{ errorModal() }}</div>
+    </div>
+
+    <div class="modal-acciones">
+      <button type="button" class="btn-cancelar" [disabled]="guardando()" (click)="cerrarModalCliente()">
+        Cancelar
+      </button>
+      <button type="submit" class="btn-guardar" [disabled]="guardando()">
+        {{ guardando() ? 'Guardando...' : (editandoId() ? 'Actualizar Cliente' : 'Guardar Cliente') }}
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- Modal Historial del Cliente -->
+<div class="modal-overlay" *ngIf="clienteHistorial() as ch" (click)="cerrarModalHistorial()">
+  <div
+    class="modal-box modal-hist"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloModalHist"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-head">
+      <div class="head-meta">
+        <h4 id="tituloModalHist">{{ nombreMostrar(ch) }}</h4>
+        <small>{{ etiquetaDoc(ch.tipo_doc_codigo) }} {{ ch.numero_documento }} · {{ etiquetaTipoCliente(ch.tipo_cliente) }}</small>
+      </div>
+      <button type="button" class="btn-cerrar-modal" (click)="cerrarModalHistorial()" aria-label="Cerrar">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="cargandoHistorial()" class="info-msg">Cargando historial...</div>
+      <div *ngIf="errorHistorial()" class="error-msg" role="alert">⚠️ {{ errorHistorial() }}</div>
+
+      <ng-container *ngIf="!cargandoHistorial() && resumenHistorial() as r">
+        <div class="hist-kpis">
+          <div class="kpi-cli">
+            <span>Órdenes</span>
+            <strong>{{ r.total_ordenes }}</strong>
+            <small>{{ r.ordenes_activas }} activas</small>
+          </div>
+          <div class="kpi-cli">
+            <span>Comprobantes</span>
+            <strong>{{ r.total_ventas }}</strong>
+            <small *ngIf="r.ventas_anuladas > 0">{{ r.ventas_anuladas }} anul.</small>
+          </div>
+          <div class="kpi-cli verde">
+            <span>Facturado</span>
+            <strong>S/ {{ r.total_facturado | number:'1.2-2' }}</strong>
+            <small>Pagos órd.: S/ {{ r.total_pagado_ordenes | number:'1.2-2' }}</small>
+          </div>
+          <div class="kpi-cli" [class.alerta]="r.saldo_pendiente > 0">
+            <span>Saldo pend.</span>
+            <strong>S/ {{ r.saldo_pendiente | number:'1.2-2' }}</strong>
+            <small *ngIf="r.ultima_actividad">Últ.: {{ r.ultima_actividad | date:'dd/MM/yy' }}</small>
+          </div>
+        </div>
+
+        <div class="trunc-note" *ngIf="r.ordenes_truncadas || r.ventas_truncadas">
+          Mostrando los últimos 200 registros por sección.
+        </div>
+
+        <div class="hist-tabs">
+          <button type="button" [class.activo]="tabHistorial() === 'ordenes'" (click)="tabHistorial.set('ordenes')">
+            Órdenes ({{ ordenesHistorial().length }})
+          </button>
+          <button type="button" [class.activo]="tabHistorial() === 'comprobantes'" (click)="tabHistorial.set('comprobantes')">
+            Comprobantes ({{ comprobantesHistorial().length }})
+          </button>
+        </div>
+
+        <!-- Lista de Órdenes -->
+        <div class="hist-lista" *ngIf="tabHistorial() === 'ordenes'">
+          <div class="hist-item" *ngFor="let o of ordenesHistorial()">
+            <div class="hist-top">
+              <strong>{{ o.codigo_tracking }} · {{ o.modelo || 'Equipo' }}</strong>
+              <span class="pill-est-hist">{{ o.estado }}</span>
+            </div>
+            <div class="sub-text">
+              {{ o.fecha_ingreso | date:'dd/MM/yyyy' }}
+              <ng-container *ngIf="o.color"> · {{ o.color }}</ng-container>
+              <ng-container *ngIf="o.serie_imei"> · IMEI: {{ o.serie_imei }}</ng-container>
+            </div>
+            <div class="sub-text" *ngIf="o.falla_reportada">{{ o.falla_reportada }}</div>
+            <div class="hist-montos">
+              <span>Total: S/ {{ o.costo_total | number:'1.2-2' }}</span>
+              <span>Pagado: S/ {{ o.total_pagado | number:'1.2-2' }}</span>
+              <strong [class.saldo-rojo]="o.saldo_pendiente > 0">
+                Saldo: S/ {{ o.saldo_pendiente | number:'1.2-2' }}
+              </strong>
+            </div>
+          </div>
+          <p class="vacio-hist" *ngIf="ordenesHistorial().length === 0">Sin órdenes de reparación registradas.</p>
+        </div>
+
+        <!-- Lista de Comprobantes -->
+        <div class="hist-lista" *ngIf="tabHistorial() === 'comprobantes'">
+          <div class="hist-item" *ngFor="let v of comprobantesHistorial()">
+            <div class="hist-top">
+              <strong>{{ v.numero_comprobante }}</strong>
+              <span class="pill-est-hist">{{ v.estado }}</span>
+            </div>
+            <div class="sub-text">
+              {{ v.creado_en | date:'dd/MM/yyyy HH:mm' }}
+              <ng-container *ngIf="v.tipo_comprobante"> · {{ v.tipo_comprobante }}</ng-container>
+            </div>
+            <div class="hist-montos">
+              <span *ngIf="v.descuento > 0">Desc.: S/ {{ v.descuento | number:'1.2-2' }}</span>
+              <strong>Total: S/ {{ v.total | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+          <p class="vacio-hist" *ngIf="comprobantesHistorial().length === 0">Sin comprobantes de venta registrados.</p>
+        </div>
+      </ng-container>
+    </div>
+
+    <div class="modal-acciones">
+      <ng-container *ngIf="habilitarAtajos && ch.activo !== false">
+        <button type="button" class="btn-mini orden btn-lg" (click)="cerrarModalHistorial(); emitirNuevaOrden(ch)">
+          + Orden
+        </button>
+        <button type="button" class="btn-mini pos btn-lg" (click)="cerrarModalHistorial(); emitirEnviarAPos(ch)">
+          Ir a POS
+        </button>
+      </ng-container>
+      <button type="button" class="btn-cancelar" (click)="cerrarModalHistorial()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Confirmar Eliminar / Inactivar -->
+<div class="modal-overlay modal-top" *ngIf="tipoAccionModal() as accion" (click)="cerrarModalAccion()">
+  <div
+    class="modal-box modal-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloAccionCli"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-head">
+      <h4 id="tituloAccionCli">{{ accion === 'eliminar' ? 'Eliminar Cliente' : 'Inactivar Cliente' }}</h4>
+      <button
+        type="button"
+        class="btn-cerrar-modal"
+        [disabled]="procesandoAccion()"
+        (click)="cerrarModalAccion()"
+        aria-label="Cerrar"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="modal-body" *ngIf="clienteAccion() as ca">
+      <p class="confirm-txt" *ngIf="accion === 'eliminar'">
+        ¿Deseas eliminar a <strong>{{ nombreMostrar(ca) }}</strong> ({{ ca.numero_documento }})? Solo se borrará si no tiene órdenes ni comprobantes.
+      </p>
+      <p class="confirm-txt" *ngIf="accion === 'inactivar'">
+        <strong>{{ nombreMostrar(ca) }}</strong> pasará a estado inactivo para conservar su historial contable. Podrás reactivarlo cuando quieras.
+      </p>
+
+      <div *ngIf="errorAccionModal()" class="error-msg" role="alert">⚠️ {{ errorAccionModal() }}</div>
+    </div>
+
+    <div class="modal-acciones">
+      <button type="button" class="btn-cancelar" [disabled]="procesandoAccion()" (click)="cerrarModalAccion()">
+        Cancelar
+      </button>
+      <button
+        *ngIf="ofrecerInactivar()"
+        type="button"
+        class="btn-inactivar-alt"
+        [disabled]="procesandoAccion()"
+        (click)="inactivarDesdeModalEliminar()"
+      >
+        Inactivar en su lugar
+      </button>
+      <button
+        type="button"
+        [class]="accion === 'eliminar' ? 'btn-danger-cli' : 'btn-guardar'"
+        [disabled]="procesandoAccion()"
+        (click)="confirmarAccionModal()"
+      >
+        {{ procesandoAccion() ? 'Procesando...' : (accion === 'eliminar' ? 'Sí, eliminar' : 'Sí, inactivar') }}
+      </button>
+    </div>
+  </div>
+</div>

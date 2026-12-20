@@ -1,0 +1,349 @@
+<div class="panel-layout">
+  <!-- Barra Superior Moderna -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="taller-identidad">
+        <div class="taller-avatar">⚡</div>
+        <div>
+          <h2>{{ auth.usuarioActual()?.taller?.nombre_comercial || 'Panel del Taller' }}</h2>
+          <div class="user-meta">
+            <span class="status-dot"></span>
+            <span>{{ auth.usuarioActual()?.nombre_completo }}</span>
+            <span class="rol-badge">{{ auth.usuarioActual()?.rol | uppercase }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-acciones">
+        <!-- Campana de Alertas de Stock -->
+        <div class="alerta-wrapper" *ngIf="puedeVerTab('productos')">
+          <button
+            type="button"
+            class="btn-campana"
+            [class.con-alerta]="productosBajoStock().length > 0"
+            (click)="panelAlertasAbierto.set(!panelAlertasAbierto())"
+            title="Alertas de inventario"
+          >
+            <span>🔔</span>
+            <span class="campana-badge" *ngIf="productosBajoStock().length > 0">
+              {{ productosBajoStock().length }}
+            </span>
+          </button>
+
+          <div class="alerta-dropdown" *ngIf="panelAlertasAbierto()">
+            <div class="alerta-drop-head">
+              <strong>⚠️ Alertas de Stock</strong>
+              <button type="button" (click)="panelAlertasAbierto.set(false)">✕</button>
+            </div>
+
+            <div class="alerta-drop-lista" *ngIf="productosBajoStock().length > 0; else sinAlertasDrop">
+              <div class="alerta-drop-item" *ngFor="let p of productosBajoStock()">
+                <div>
+                  <strong>{{ p.nombre }}</strong>
+                  <small>Mínimo: {{ p.stock_minimo ?? 2 }} unid.</small>
+                </div>
+                <span class="alerta-tag" [class.agotado]="p.stock === 0">
+                  {{ p.stock === 0 ? 'AGOTADO' : p.stock + ' unid.' }}
+                </span>
+              </div>
+              <button type="button" class="btn-ir-inv" (click)="irAInventarioDesdeAlerta()">
+                Ir a Inventario / Reponer →
+              </button>
+            </div>
+
+            <ng-template #sinAlertasDrop>
+              <p class="alerta-drop-ok">✅ Todo el inventario tiene stock saludable.</p>
+            </ng-template>
+          </div>
+        </div>
+
+        <!-- Botón Cambiar Contraseña -->
+        <button
+          type="button"
+          class="btn-clave"
+          (click)="abrirModalPassword()"
+          title="Cambiar contraseña"
+          aria-label="Cambiar contraseña"
+        >
+          <span aria-hidden="true">🔑</span>
+          <span class="clave-texto">Clave</span>
+        </button>
+
+        <button type="button" class="btn-logout" (click)="auth.logout()">
+          <span>Cerrar sesión</span>
+          <span class="logout-icon">↪</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navegación por Pestañas (Filtrada por Rol) -->
+  <div class="nav-wrapper">
+    <nav class="tabs-nav" aria-label="Módulos del taller">
+      <button
+        *ngIf="puedeVerTab('estadisticas')"
+        type="button"
+        [class.activa]="tabActiva() === 'estadisticas'"
+        (click)="seleccionarTab('estadisticas')"
+      >
+        📊 Estadísticas
+      </button>
+
+      <button
+        *ngIf="puedeVerTab('ordenes')"
+        type="button"
+        [class.activa]="tabActiva() === 'ordenes'"
+        (click)="seleccionarTab('ordenes')"
+      >
+        📋 Órdenes y Escáner QR
+      </button>
+
+      <button
+        *ngIf="puedeVerTab('nueva')"
+        type="button"
+        [class.activa]="tabActiva() === 'nueva'"
+        (click)="seleccionarTab('nueva')"
+      >
+        📷 Nueva Recepción
+      </button>
+
+      <button
+        *ngIf="puedeVerTab('pos')"
+        type="button"
+        [class.activa]="tabActiva() === 'pos'"
+        (click)="seleccionarTab('pos')"
+      >
+        🧾 Punto de Venta / Ticket
+      </button>
+
+      <button
+        *ngIf="puedeVerTab('productos')"
+        type="button"
+        [class.activa]="tabActiva() === 'productos'"
+        (click)="seleccionarTab('productos')"
+      >
+        📦 Inventario / Productos
+        <span class="tab-badge-alerta" *ngIf="productosBajoStock().length > 0">
+          {{ productosBajoStock().length }}
+        </span>
+      </button>
+
+      <button
+        *ngIf="puedeVerTab('clientes')"
+        type="button"
+        [class.activa]="tabActiva() === 'clientes'"
+        (click)="seleccionarTab('clientes')"
+      >
+        👥 Clientes
+      </button>
+
+      <button
+        *ngIf="puedeVerTab('historial')"
+        type="button"
+        [class.activa]="tabActiva() === 'historial'"
+        (click)="seleccionarTab('historial')"
+      >
+        💰 Caja y Ventas
+      </button>
+
+      <button
+        *ngIf="puedeVerTab('config')"
+        type="button"
+        [class.activa]="tabActiva() === 'config'"
+        (click)="seleccionarTab('config')"
+      >
+        ⚙️ Mi Taller
+      </button>
+
+      <button
+        *ngIf="puedeVerTab('super_admin')"
+        type="button"
+        [class.activa]="tabActiva() === 'super_admin'"
+        (click)="seleccionarTab('super_admin')"
+      >
+        👑 Super Admin
+      </button>
+    </nav>
+  </div>
+
+  <!-- Contenido Dinámico -->
+  <main class="panel-content">
+    <app-resumen-estadisticas
+      *ngIf="tabActiva() === 'estadisticas' && puedeVerTab('estadisticas')"
+    ></app-resumen-estadisticas>
+
+    <app-lista-ordenes
+      *ngIf="tabActiva() === 'ordenes' && puedeVerTab('ordenes')"
+      (cobrarOrden)="irACobrarOrden($event)"
+    ></app-lista-ordenes>
+
+    <app-nueva-orden
+      *ngIf="tabActiva() === 'nueva' && puedeVerTab('nueva')"
+    ></app-nueva-orden>
+
+    <app-punto-venta
+      *ngIf="tabActiva() === 'pos' && puedeVerTab('pos')"
+      [ordenParaCobrar]="ordenSeleccionadaParaCobro()"
+      (ventaEmitida)="verificarStockBajo(false)"
+    ></app-punto-venta>
+
+    <app-productos
+      *ngIf="tabActiva() === 'productos' && puedeVerTab('productos')"
+    ></app-productos>
+
+    <app-clientes
+      *ngIf="tabActiva() === 'clientes' && puedeVerTab('clientes')"
+    ></app-clientes>
+
+    <app-historial-ventas
+      *ngIf="tabActiva() === 'historial' && puedeVerTab('historial')"
+    ></app-historial-ventas>
+
+    <app-configuracion-taller
+      *ngIf="tabActiva() === 'config' && puedeVerTab('config')"
+    ></app-configuracion-taller>
+
+    <app-super-admin
+      *ngIf="tabActiva() === 'super_admin' && puedeVerTab('super_admin')"
+    ></app-super-admin>
+  </main>
+
+  <!-- Modal: Cambiar Contraseña -->
+  <div
+    class="modal-pwd-backdrop"
+    *ngIf="modalPasswordAbierto()"
+    (click)="cerrarModalPassword()"
+  >
+    <div
+      class="modal-pwd-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tituloModalPwd"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-pwd-head">
+        <div>
+          <h3 id="tituloModalPwd">🔐 Cambiar contraseña</h3>
+          <p class="modal-pwd-sub">
+            {{ auth.usuarioActual()?.email || auth.usuarioActual()?.nombre_completo }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-cerrar-modal"
+          (click)="cerrarModalPassword()"
+          [disabled]="guardandoPassword()"
+          aria-label="Cerrar"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form class="modal-pwd-form" (ngSubmit)="guardarCambioPassword()" novalidate>
+        <div class="pwd-field">
+          <label for="pwdActual">Contraseña actual</label>
+          <div class="pwd-input-wrap">
+            <input
+              id="pwdActual"
+              name="passwordActual"
+              [type]="mostrarPassActual() ? 'text' : 'password'"
+              autocomplete="current-password"
+              [ngModel]="passwordActual()"
+              (ngModelChange)="onCampoPasswordChange('actual', $event)"
+              placeholder="Ingresa tu contraseña actual"
+            />
+            <button
+              type="button"
+              class="btn-ojito"
+              (click)="mostrarPassActual.set(!mostrarPassActual())"
+              [attr.aria-label]="mostrarPassActual() ? 'Ocultar contraseña actual' : 'Ver contraseña actual'"
+            >
+              {{ mostrarPassActual() ? '🙈' : '👁️' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="pwd-field">
+          <label for="pwdNueva">Nueva contraseña</label>
+          <div class="pwd-input-wrap">
+            <input
+              id="pwdNueva"
+              name="passwordNueva"
+              [type]="mostrarPassNueva() ? 'text' : 'password'"
+              autocomplete="new-password"
+              [ngModel]="passwordNueva()"
+              (ngModelChange)="onCampoPasswordChange('nueva', $event)"
+              placeholder="Mínimo 6 caracteres"
+            />
+            <button
+              type="button"
+              class="btn-ojito"
+              (click)="mostrarPassNueva.set(!mostrarPassNueva())"
+              [attr.aria-label]="mostrarPassNueva() ? 'Ocultar nueva contraseña' : 'Ver nueva contraseña'"
+            >
+              {{ mostrarPassNueva() ? '🙈' : '👁️' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="pwd-field">
+          <label for="pwdConfirmar">Confirmar nueva contraseña</label>
+          <div class="pwd-input-wrap">
+            <input
+              id="pwdConfirmar"
+              name="confirmarPassword"
+              [type]="mostrarPassConfirm() ? 'text' : 'password'"
+              autocomplete="new-password"
+              [ngModel]="confirmarPassword()"
+              (ngModelChange)="onCampoPasswordChange('confirmar', $event)"
+              placeholder="Repite la nueva contraseña"
+            />
+            <button
+              type="button"
+              class="btn-ojito"
+              (click)="mostrarPassConfirm.set(!mostrarPassConfirm())"
+              [attr.aria-label]="mostrarPassConfirm() ? 'Ocultar confirmación' : 'Ver confirmación'"
+            >
+              {{ mostrarPassConfirm() ? '🙈' : '👁️' }}
+            </button>
+          </div>
+          <small
+            class="pwd-mismatch"
+            *ngIf="confirmarPassword() && passwordNueva() !== confirmarPassword()"
+          >
+            Las contraseñas aún no coinciden.
+          </small>
+        </div>
+
+        <div class="pwd-msg error" *ngIf="errorPassword()" role="alert">
+          ⚠️ {{ errorPassword() }}
+        </div>
+
+        <div class="pwd-msg ok" *ngIf="exitoPassword()" role="status">
+          ✅ {{ exitoPassword() }}
+        </div>
+
+        <div class="modal-pwd-actions">
+          <button
+            type="button"
+            class="btn-pwd-sec"
+            (click)="cerrarModalPassword()"
+            [disabled]="guardandoPassword()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="btn-pwd-prim"
+            [disabled]="guardandoPassword() || !!exitoPassword()"
+          >
+            {{ guardandoPassword() ? 'Guardando...' : 'Guardar contraseña' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notificaciones Flotantes (Toast) -->
+  <app-toast-notificaciones></app-toast-notificaciones>
+</div>

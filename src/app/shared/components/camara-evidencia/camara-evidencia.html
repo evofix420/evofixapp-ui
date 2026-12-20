@@ -1,0 +1,38 @@
+<div class="camara-box">
+  <div class="camara-controles">
+    <button type="button" class="btn-cam" (click)="iniciarCamara()" *ngIf="!camaraActiva()">
+      📷 Abrir Cámara ({{ fotos().length }}/{{ maxFotos }})
+    </button>
+
+    <button type="button" class="btn-cam-sec" (click)="cambiarCamara()" *ngIf="camaraActiva()">
+      🔄 Cambiar Cámara
+    </button>
+
+    <button type="button" class="btn-cam-cerrar" (click)="detenerCamara()" *ngIf="camaraActiva()">
+      ✖ Cerrar
+    </button>
+
+    <label class="btn-subir">
+      📁 Subir / Foto Móvil
+      <input type="file" accept="image/*" capture="environment" multiple (change)="onArchivoSeleccionado($event)" hidden />
+    </label>
+  </div>
+
+  <div class="visor-wrapper" *ngIf="camaraActiva()">
+    <video #videoElement autoplay playsinline muted></video>
+    <button type="button" class="btn-capturar" (click)="capturarFoto()" [disabled]="fotos().length >= maxFotos">
+      📸 Capturar Evidencia
+    </button>
+  </div>
+
+  <canvas #canvasElement hidden></canvas>
+
+  <div *ngIf="errorCamara()" class="error-msg">{{ errorCamara() }}</div>
+
+  <div class="miniaturas-grid" *ngIf="fotos().length > 0">
+    <div class="miniatura-item" *ngFor="let item of fotos(); let i = index">
+      <img [src]="item.preview" alt="Evidencia capturada" />
+      <button type="button" class="btn-eliminar" (click)="eliminarFoto(i)">×</button>
+    </div>
+  </div>
+</div>

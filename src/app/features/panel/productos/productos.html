@@ -1,0 +1,397 @@
+<div class="inv-card">
+  <div class="inv-header">
+    <div class="inv-titulo">
+      <h3>Inventario de Repuestos y Productos</h3>
+      <small>Gestiona precios, categorías, marcas, stock mínimo y códigos de barras</small>
+    </div>
+    <button type="button" class="btn-nuevo" (click)="abrirModalNuevo()">
+      + Nuevo Producto
+    </button>
+  </div>
+
+  <div class="filtros-bar">
+    <div class="filtros-busqueda">
+      <input
+        type="search"
+        enterkeyhint="search"
+        [(ngModel)]="busqueda"
+        (keyup.enter)="cargarProductos()"
+        placeholder="🔍 Buscar nombre, SKU o código..."
+      />
+      <button type="button" class="btn-buscar" (click)="cargarProductos()">Buscar</button>
+    </div>
+    <div class="filtros-escaner">
+      <app-escaner-codigo (codigoDetectado)="onCodigoEscaneadoBusqueda($event)"></app-escaner-codigo>
+    </div>
+  </div>
+
+  <div *ngIf="exitoLista()" class="alerta-inv ok" role="status">✓ {{ exitoLista() }}</div>
+  <div *ngIf="errorLista()" class="alerta-inv err" role="alert">⚠️ {{ errorLista() }}</div>
+
+  <div *ngIf="cargando()" class="info-msg">Cargando inventario...</div>
+
+  <div class="tabla-responsive" *ngIf="!cargando()">
+    <table>
+      <thead>
+        <tr>
+          <th>Cód. Barras / SKU</th>
+          <th>Producto / Categoría</th>
+          <th class="der">P. Compra</th>
+          <th class="der">P. Venta</th>
+          <th class="cen">Stock</th>
+          <th class="der">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let prod of productos()">
+          <td data-label="Cód. / SKU" class="col-codigo">
+            <div class="celda-valor">
+              <strong>{{ prod.codigo_barras || '—' }}</strong>
+              <div class="sub-text" *ngIf="prod.sku">SKU: {{ prod.sku }}</div>
+            </div>
+          </td>
+          <td data-label="Producto" class="col-producto">
+            <strong>{{ prod.nombre }}</strong>
+            <div class="tags-prod" *ngIf="prod.categorias?.nombre || prod.marcas?.nombre">
+              <span class="badge-cat" *ngIf="prod.categorias?.nombre">{{ prod.categorias.nombre }}</span>
+              <span class="badge-marca" *ngIf="prod.marcas?.nombre">{{ prod.marcas.nombre }}</span>
+            </div>
+            <div class="sub-text" *ngIf="prod.descripcion">{{ prod.descripcion }}</div>
+          </td>
+          <td data-label="P. Compra" class="der">
+            S/ {{ prod.precio_compra | number:'1.2-2' }}
+          </td>
+          <td data-label="P. Venta" class="der">
+            <strong class="precio-venta">S/ {{ prod.precio_venta | number:'1.2-2' }}</strong>
+          </td>
+          <td data-label="Stock" class="cen">
+            <span
+              class="badge-stock"
+              [class.critico]="prod.stock <= prod.stock_minimo"
+              [class.agotado]="prod.stock === 0"
+            >
+              {{ prod.stock === 0 ? 'Agotado (0)' : prod.stock + ' uds' }}
+            </span>
+          </td>
+          <td data-label="Acciones" class="acciones">
+            <button type="button" class="btn-edit" (click)="abrirModalEditar(prod)">Editar</button>
+            <button type="button" class="btn-del" (click)="eliminar(prod)">Eliminar</button>
+          </td>
+        </tr>
+        <tr *ngIf="productos().length === 0 && !errorLista()" class="fila-vacia">
+          <td colspan="6" class="vacio">No se encontraron productos registrados.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Crear / Editar Producto -->
+<div class="modal-overlay" *ngIf="modalAbierto()" (click)="cerrarModalProducto()">
+  <div
+    class="modal-box"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloModalProd"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-head">
+      <h4 id="tituloModalProd">{{ editandoId() ? 'Editar Producto' : 'Nuevo Producto / Repuesto' }}</h4>
+      <button
+        type="button"
+        class="btn-cerrar-modal"
+        [disabled]="guardando()"
+        (click)="cerrarModalProducto()"
+        aria-label="Cerrar"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="grid-2">
+        <div class="campo">
+          <label for="prodCat">Categoría</label>
+          <div class="fila-select">
+            <select id="prodCat" [(ngModel)]="form.categoria_id">
+              <option [ngValue]="null">-- Sin categoría --</option>
+              <option *ngFor="let cat of categorias()" [ngValue]="cat.id">{{ cat.nombre }}</option>
+            </select>
+            <button
+              type="button"
+              class="btn-mini-plus"
+              (click)="crearCategoriaRapida()"
+              title="Crear nueva categoría"
+              aria-label="Crear nueva categoría"
+            >
+              +
+            </button>
+          </div>
+        </div>
+
+        <div class="campo">
+          <label for="prodMarca">Marca</label>
+          <div class="fila-select">
+            <select id="prodMarca" [(ngModel)]="form.marca_id">
+              <option [ngValue]="null">-- Sin marca --</option>
+              <option *ngFor="let m of marcas()" [ngValue]="m.id">{{ m.nombre }}</option>
+            </select>
+            <button
+              type="button"
+              class="btn-mini-plus"
+              (click)="crearMarcaRapida()"
+              title="Crear nueva marca"
+              aria-label="Crear nueva marca"
+            >
+              +
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="prodBarras">Código de Barras (vacío para autogenerar)</label>
+        <div class="fila-barras">
+          <input
+            id="prodBarras"
+            type="text"
+            [(ngModel)]="form.codigo_barras"
+            placeholder="Ej: 7751234567890"
+          />
+          <div class="fila-barras-btns">
+            <button
+              type="button"
+              class="btn-mini-plus"
+              (click)="generarCodigoBarrasRapido()"
+              title="Generar código interno EAN-13"
+              aria-label="Generar código interno EAN-13"
+            >
+              ⚡
+            </button>
+            <app-escaner-codigo (codigoDetectado)="form.codigo_barras = $event"></app-escaner-codigo>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="campo">
+          <label for="prodNombre">Nombre del Producto *</label>
+          <input
+            id="prodNombre"
+            type="text"
+            [(ngModel)]="form.nombre"
+            required
+            placeholder="Ej: Pantalla Samsung A33 Original"
+          />
+        </div>
+        <div class="campo">
+          <label for="prodSku">SKU (Opcional)</label>
+          <input
+            id="prodSku"
+            type="text"
+            [(ngModel)]="form.sku"
+            placeholder="Ej: PANT-A33-ORG"
+          />
+        </div>
+      </div>
+
+      <div class="campo">
+        <label for="prodDesc">Descripción / Calidad / Compatibilidad</label>
+        <input
+          id="prodDesc"
+          type="text"
+          [(ngModel)]="form.descripcion"
+          placeholder="Detalle, calidad OLED/Original, compatibilidad..."
+        />
+      </div>
+
+      <div class="grid-2">
+        <div class="campo">
+          <label for="prodCompra">Precio Compra (S/)</label>
+          <input
+            id="prodCompra"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            min="0"
+            [(ngModel)]="form.precio_compra"
+          />
+        </div>
+        <div class="campo">
+          <label for="prodVenta">Precio Venta (S/) *</label>
+          <input
+            id="prodVenta"
+            type="number"
+            inputmode="decimal"
+            step="0.01"
+            min="0"
+            [(ngModel)]="form.precio_venta"
+            required
+          />
+        </div>
+      </div>
+
+      <div
+        class="barra-utilidad"
+        [class.negativa]="calcularGananciaUnitaria() < 0"
+        *ngIf="form.precio_venta > 0 || form.precio_compra > 0"
+      >
+        <span>Utilidad estimada:</span>
+        <strong>
+          S/ {{ calcularGananciaUnitaria() | number:'1.2-2' }}
+          ({{ calcularMargenPorcentaje() | number:'1.0-0' }}%)
+        </strong>
+      </div>
+
+      <div class="grid-2">
+        <div class="campo">
+          <label for="prodStock">Stock Actual</label>
+          <input id="prodStock" type="number" inputmode="numeric" min="0" [(ngModel)]="form.stock" />
+        </div>
+        <div class="campo">
+          <label for="prodStockMin">Stock Mínimo (Alerta)</label>
+          <input id="prodStockMin" type="number" inputmode="numeric" min="0" [(ngModel)]="form.stock_minimo" />
+        </div>
+      </div>
+
+      <div *ngIf="errorModal()" class="error-msg" role="alert">⚠️ {{ errorModal() }}</div>
+    </div>
+
+    <div class="modal-acciones">
+      <button
+        type="button"
+        class="btn-cancelar"
+        [disabled]="guardando()"
+        (click)="cerrarModalProducto()"
+      >
+        Cancelar
+      </button>
+      <button type="button" class="btn-guardar" [disabled]="guardando()" (click)="guardar()">
+        {{ guardando() ? 'Guardando...' : 'Guardar Producto' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Submodal: Crear Categoría o Marca Rápida -->
+<div
+  class="modal-overlay modal-top"
+  *ngIf="modalCatalogoTipo() as tipo"
+  (click)="cerrarModalCatalogo()"
+>
+  <form
+    class="modal-box modal-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloModalCatalogo"
+    (click)="$event.stopPropagation()"
+    (ngSubmit)="guardarCatalogoRapido()"
+    novalidate
+  >
+    <div class="modal-head">
+      <h4 id="tituloModalCatalogo">
+        {{ tipo === 'categoria' ? 'Nueva Categoría' : 'Nueva Marca' }}
+      </h4>
+      <button
+        type="button"
+        class="btn-cerrar-modal"
+        [disabled]="guardandoCatalogo()"
+        (click)="cerrarModalCatalogo()"
+        aria-label="Cerrar"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="campo">
+        <label for="inputCatalogoNombre">
+          {{ tipo === 'categoria' ? 'Nombre de la categoría *' : 'Nombre de la marca *' }}
+        </label>
+        <input
+          id="inputCatalogoNombre"
+          name="nombreCatalogo"
+          type="text"
+          autocomplete="off"
+          [ngModel]="nombreCatalogo()"
+          (ngModelChange)="onNombreCatalogoChange($event)"
+          [placeholder]="
+            tipo === 'categoria'
+              ? 'Ej: Pantallas, Baterías, Pines'
+              : 'Ej: Samsung, Xiaomi, Apple'
+          "
+        />
+      </div>
+
+      <div *ngIf="errorCatalogo()" class="error-msg" role="alert">⚠️ {{ errorCatalogo() }}</div>
+    </div>
+
+    <div class="modal-acciones">
+      <button
+        type="button"
+        class="btn-cancelar"
+        [disabled]="guardandoCatalogo()"
+        (click)="cerrarModalCatalogo()"
+      >
+        Cancelar
+      </button>
+      <button type="submit" class="btn-guardar" [disabled]="guardandoCatalogo()">
+        {{ guardandoCatalogo() ? 'Creando...' : 'Crear' }}
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- Modal: Confirmar Eliminación de Producto -->
+<div
+  class="modal-overlay modal-top"
+  *ngIf="productoEliminar() as prod"
+  (click)="cerrarModalEliminar()"
+>
+  <div
+    class="modal-box modal-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloModalEliminar"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-head">
+      <h4 id="tituloModalEliminar">Eliminar Producto</h4>
+      <button
+        type="button"
+        class="btn-cerrar-modal"
+        [disabled]="eliminando()"
+        (click)="cerrarModalEliminar()"
+        aria-label="Cerrar"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <p class="modal-texto-confirm">
+        ¿Deseas eliminar <strong>{{ prod.nombre }}</strong> del inventario? Esta acción no se puede deshacer.
+      </p>
+      <div *ngIf="errorEliminar()" class="error-msg" role="alert">⚠️ {{ errorEliminar() }}</div>
+    </div>
+
+    <div class="modal-acciones">
+      <button
+        type="button"
+        class="btn-cancelar"
+        [disabled]="eliminando()"
+        (click)="cerrarModalEliminar()"
+      >
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="btn-eliminar-confirm"
+        [disabled]="eliminando()"
+        (click)="confirmarEliminar()"
+      >
+        {{ eliminando() ? 'Eliminando...' : 'Sí, eliminar' }}
+      </button>
+    </div>
+  </div>
+</div>

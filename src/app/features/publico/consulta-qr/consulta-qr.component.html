@@ -1,0 +1,496 @@
+<div class="public-wrapper">
+  <!-- Estado de carga -->
+  <div *ngIf="cargando()" class="state-card">
+    <div class="spinner"></div>
+    <p>Consultando información...</p>
+  </div>
+
+  <!-- Estado de error -->
+  <div *ngIf="!cargando() && error()" class="state-card error-card">
+    <div class="error-icon">⚠️</div>
+    <h3>Registro no encontrado</h3>
+    <p>{{ error() }}</p>
+    <button type="button" class="btn-reintentar" (click)="cargarRegistro(false)">
+      🔄 Reintentar consulta
+    </button>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VISTA 1: SEGUIMIENTO DE ORDEN DE SERVICIO                 -->
+  <!-- ========================================================= -->
+  <div *ngIf="!cargando() && orden() as ord" class="tracking-card">
+    <!-- Encabezado del Taller -->
+    <header class="taller-header">
+      <div class="taller-brand">
+        <div class="taller-logo-wrap" *ngIf="ord.talleres?.logo_url">
+          <img
+            [src]="ord.talleres.logo_url"
+            alt="Logo taller"
+            class="taller-logo"
+          />
+        </div>
+        <div class="taller-identidad">
+          <h1>{{ ord.talleres?.nombre_comercial || 'Servicio Técnico' }}</h1>
+          <a
+            *ngIf="ord.talleres?.direccion"
+            class="taller-sub link-maps"
+            [href]="obtenerUrlMaps(ord.talleres.direccion)"
+            target="_blank"
+            rel="noopener"
+            title="Ver ubicación en Google Maps"
+          >
+            📍 {{ ord.talleres.direccion }}
+          </a>
+        </div>
+      </div>
+
+      <span class="status-badge" [ngClass]="'st-' + (ord.estado || 'recibido')">
+        {{ formatearEstado(ord.estado) }}
+      </span>
+    </header>
+
+    <!-- Barra rápida de utilidad (Solo pantalla) -->
+    <div class="toolbar-publica no-print">
+      <div class="actualizacion-info">
+        <span class="live-dot"></span>
+        <span *ngIf="ultimaActualizacion() as upd; else sinHora">
+          Actualizado {{ upd | date:'HH:mm' }}
+        </span>
+        <ng-template #sinHora>Seguimiento en línea</ng-template>
+      </div>
+
+      <div class="toolbar-acciones">
+        <button
+          type="button"
+          class="btn-tool"
+          [disabled]="actualizando()"
+          (click)="cargarRegistro(true)"
+        >
+          {{ actualizando() ? '⏳' : '🔄' }} Actualizar
+        </button>
+
+        <button type="button" class="btn-tool" (click)="compartirEnlace()">
+          {{ avisoCopia() || '🔗 Compartir' }}
+        </button>
+
+        <button type="button" class="btn-tool" (click)="imprimirComprobante()">
+          🖨️ PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de progreso visual -->
+    <div class="stepper-wrap" *ngIf="!esEstadoEspecial(ord.estado)">
+      <div class="stepper">
+        <div class="stepper-track">
+          <div class="stepper-fill" [style.width.%]="porcentajeProgreso(ord.estado)"></div>
+        </div>
+
+        <div
+          class="step"
+          *ngFor="let paso of pasosStepper"
+          [class.completed]="esPasoCompletado(paso.numero, ord.estado)"
+          [class.current]="esPasoActual(paso.numero, ord.estado)"
+          [class.waiting]="paso.numero === 2 && ord.estado === 'esperando_repuesto'"
+        >
+          <span class="dot">
+            {{ esPasoCompletado(paso.numero, ord.estado) ? '✓' : paso.numero }}
+          </span>
+          <small>
+            {{
+              paso.numero === 4 && ord.estado === 'entregado'
+                ? 'Entregado'
+                : paso.numero === 2 && ord.estado === 'esperando_repuesto'
+                ? 'Repuesto'
+                : paso.label
+            }}
+          </small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aviso contextual según estado -->
+    <div *ngIf="obtenerAvisoEstado(ord) as banner" class="estado-banner" [ngClass]="banner.clase">
+      <span class="banner-icon">{{ banner.icono }}</span>
+      <div>
+        <strong>{{ banner.titulo }}</strong>
+        <p>{{ banner.texto }}</p>
+      </div>
+    </div>
+
+    <!-- Datos de la Orden y Equipo -->
+    <section class="section-box">
+      <div class="orden-top-row">
+        <span class="tracking-code">{{ ord.codigo_tracking }}</span>
+        <span class="fecha-ingreso" *ngIf="ord.fecha_ingreso">
+          Ingreso: {{ ord.fecha_ingreso | date:'dd/MM/yyyy HH:mm' }}
+        </span>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Cliente</span>
+          <strong>{{ obtenerNombreCliente(ord) }}</strong>
+        </div>
+
+        <div class="info-item">
+          <span class="label">Equipo</span>
+          <strong>
+            {{ ord.marcas?.nombre }} {{ ord.modelo }}
+            <span *ngIf="ord.color" class="text-muted">({{ ord.color }})</span>
+          </strong>
+        </div>
+
+        <div class="info-item full">
+          <span class="label">Falla reportada</span>
+          <p class="dato-texto">{{ ord.falla_reportada || '—' }}</p>
+        </div>
+
+        <ng-container *ngIf="parsearObservaciones(ord.accesorios_dejados) as obs">
+          <div class="info-item full" *ngIf="obs.checklist.length > 0">
+            <span class="label">Estado físico al ingreso</span>
+            <div class="chips-ingreso">
+              <span class="chip-ingreso" *ngFor="let item of obs.checklist">{{ item }}</span>
+            </div>
+          </div>
+
+          <div class="info-item full" *ngIf="obs.notas">
+            <span class="label">Observaciones / Accesorios</span>
+            <p class="dato-texto">{{ obs.notas }}</p>
+          </div>
+        </ng-container>
+
+        <div class="info-item full nota-box diagnostico-box" *ngIf="ord.diagnostico_tecnico">
+          <span class="label">Diagnóstico técnico</span>
+          <p>{{ ord.diagnostico_tecnico }}</p>
+        </div>
+
+        <div class="info-item full nota-box solucion-box" *ngIf="ord.solucion_aplicada">
+          <span class="label">Solución aplicada</span>
+          <p>{{ ord.solucion_aplicada }}</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Resumen de Pagos -->
+    <section class="section-box pagos-section">
+      <div class="pagos-grid">
+        <div class="pago-card">
+          <span class="pago-label">Costo Total</span>
+          <strong class="pago-monto">S/ {{ obtenerCostoTotal(ord) | number:'1.2-2' }}</strong>
+        </div>
+        <div class="pago-card">
+          <span class="pago-label">Pagado</span>
+          <strong class="pago-monto pagado">S/ {{ obtenerTotalPagado(ord) | number:'1.2-2' }}</strong>
+        </div>
+        <div class="pago-card" [class.saldo-cero]="obtenerSaldo(ord) <= 0">
+          <span class="pago-label">Saldo Pendiente</span>
+          <strong class="pago-monto saldo">
+            {{ obtenerSaldo(ord) <= 0 && obtenerCostoTotal(ord) > 0 ? 'PAGADO' : 'S/ ' + (obtenerSaldo(ord) | number:'1.2-2') }}
+          </strong>
+        </div>
+      </div>
+
+      <div class="progreso-pago" *ngIf="obtenerCostoTotal(ord) > 0">
+        <div class="progreso-pago-fill" [style.width.%]="porcentajePagado(ord)"></div>
+      </div>
+    </section>
+
+    <!-- Historial de Servicio -->
+    <section class="section-box" *ngIf="ord.orden_historial?.length > 0">
+      <h3 class="section-title">Historial de Servicio</h3>
+      <ul class="timeline">
+        <li *ngFor="let h of ord.orden_historial; let primero = first" [class.ultimo]="primero">
+          <span class="timeline-dot"></span>
+          <div class="timeline-content">
+            <div class="timeline-head">
+              <strong>{{ formatearEstado(h.estado_nuevo) }}</strong>
+              <span class="timeline-date">{{ h.creado_en | date:'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+            <p *ngIf="h.comentario_cliente">{{ h.comentario_cliente }}</p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Evidencia Fotográfica -->
+    <section class="section-box" *ngIf="evidenciasOrden().length > 0">
+      <div class="section-head-row">
+        <h3 class="section-title">Evidencia Fotográfica ({{ evidenciasOrden().length }})</h3>
+        <small class="hint-ampliar no-print">Toca una foto para ampliar</small>
+      </div>
+
+      <div class="filtros-etapa no-print" *ngIf="etapasDisponibles().length > 1">
+        <button
+          type="button"
+          class="chip-filtro"
+          [class.activo]="filtroEtapa() === 'todas'"
+          (click)="cambiarFiltroEtapa('todas')"
+        >
+          Todas
+        </button>
+        <button
+          type="button"
+          class="chip-filtro"
+          *ngFor="let et of etapasDisponibles()"
+          [class.activo]="filtroEtapa() === et.key"
+          (click)="cambiarFiltroEtapa(et.key)"
+        >
+          {{ et.label }}
+        </button>
+      </div>
+
+      <div class="galeria">
+        <button
+          type="button"
+          *ngFor="let foto of evidenciasFiltradas(); let i = index"
+          class="foto-card"
+          (click)="abrirLightbox(i)"
+        >
+          <img [src]="foto.url" [alt]="'Evidencia de ' + foto.etapaLabel" loading="lazy" />
+          <span class="foto-tag">{{ foto.etapaLabel }}</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Pie de página con acciones de contacto -->
+    <footer class="taller-footer no-print" *ngIf="ord.talleres?.telefono || ord.talleres?.direccion">
+      <a
+        *ngIf="puedeAprobarPresupuesto(ord)"
+        class="btn-aprobar-wsp"
+        [href]="obtenerUrlWhatsAppOrden(ord, true)"
+        target="_blank"
+        rel="noopener"
+      >
+        ✅ Aprobar presupuesto (S/ {{ obtenerCostoTotal(ord) | number:'1.2-2' }})
+      </a>
+
+      <a
+        *ngIf="ord.talleres?.telefono"
+        class="btn-whatsapp"
+        [href]="obtenerUrlWhatsAppOrden(ord, false)"
+        target="_blank"
+        rel="noopener"
+      >
+        💬 Consultar por WhatsApp al taller
+      </a>
+
+      <div class="acciones-secundarias-footer">
+        <a
+          *ngIf="ord.talleres?.telefono"
+          class="btn-contacto-sec"
+          [href]="'tel:' + ord.talleres.telefono"
+        >
+          📞 Llamar
+        </a>
+        <a
+          *ngIf="ord.talleres?.direccion"
+          class="btn-contacto-sec"
+          [href]="obtenerUrlMaps(ord.talleres.direccion)"
+          target="_blank"
+          rel="noopener"
+        >
+          🗺️ Cómo llegar
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- VISTA 2: COMPROBANTE DE VENTA / TICKET VERIFICADO         -->
+  <!-- ========================================================= -->
+  <div *ngIf="!cargando() && ticket() as tck" class="tracking-card">
+    <!-- Encabezado del Taller Emisor -->
+    <header class="taller-header">
+      <div class="taller-brand">
+        <div class="taller-logo-wrap" *ngIf="tck.emisor?.logo_url">
+          <img
+            [src]="tck.emisor.logo_url"
+            alt="Logo taller"
+            class="taller-logo"
+          />
+        </div>
+        <div class="taller-identidad">
+          <h1>{{ (tck.emisor?.nombre_comercial || tck.emisor?.razon_social || 'Servicio Técnico') | uppercase }}</h1>
+          <p class="taller-sub" *ngIf="tck.emisor?.ruc">RUC: {{ tck.emisor.ruc }}</p>
+          <a
+            *ngIf="tck.emisor?.direccion"
+            class="taller-sub link-maps"
+            [href]="obtenerUrlMaps(tck.emisor.direccion)"
+            target="_blank"
+            rel="noopener"
+          >
+            📍 {{ tck.emisor.direccion }}
+          </a>
+        </div>
+      </div>
+
+      <span class="status-badge badge-verificado">
+        ✓ VERIFICADO
+      </span>
+    </header>
+
+    <!-- Identificación del Comprobante y Cliente -->
+    <section class="section-box">
+      <div class="orden-top-row">
+        <span class="tracking-code">{{ nombreComprobante(tck.tipo_comprobante) }} · {{ tck.numero_documento }}</span>
+        <span class="fecha-ingreso" *ngIf="tck.fecha_emision">
+          {{ tck.fecha_emision | date:'dd/MM/yyyy HH:mm' }}
+        </span>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="label">Cliente</span>
+          <strong>{{ tck.cliente?.nombre_mostrar || 'CLIENTES VARIOS' }}</strong>
+        </div>
+
+        <div class="info-item">
+          <span class="label">{{ tck.cliente?.tipo_doc_codigo === '6' ? 'RUC' : 'DNI / Doc.' }}</span>
+          <strong>{{ tck.cliente?.numero_documento || '00000000' }}</strong>
+        </div>
+
+        <div class="info-item" *ngIf="tck.pago">
+          <span class="label">Método de Pago</span>
+          <strong>
+            {{ (tck.pago.metodo_pago || '—') | uppercase }}
+            <span *ngIf="tck.pago.numero_operacion" class="text-muted">({{ tck.pago.numero_operacion }})</span>
+          </strong>
+        </div>
+
+        <div class="info-item" *ngIf="tck.orden_tracking">
+          <span class="label">Orden de Servicio</span>
+          <a class="link-orden-ref" [routerLink]="['/consulta', tck.orden_tracking]">
+            {{ tck.orden_tracking }} →
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Detalle de Ítems -->
+    <section class="section-box">
+      <h3 class="section-title">Detalle del Comprobante</h3>
+      <div class="tabla-scroll">
+        <table class="tabla-ticket-publico">
+          <thead>
+            <tr>
+              <th class="col-cant">Cant.</th>
+              <th>Descripción</th>
+              <th class="der">P.U.</th>
+              <th class="der">Importe</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of tck.items">
+              <td class="col-cant">{{ item.cantidad }}</td>
+              <td>{{ item.descripcion }}</td>
+              <td class="der">S/ {{ item.precio_unitario | number:'1.2-2' }}</td>
+              <td class="der"><strong>S/ {{ item.subtotal | number:'1.2-2' }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Totales -->
+      <div class="resumen-totales-pub">
+        <div class="fila-tot" *ngIf="tck.descuento > 0">
+          <span>Subtotal:</span>
+          <span>S/ {{ (tck.total + tck.descuento) | number:'1.2-2' }}</span>
+        </div>
+        <div class="fila-tot" *ngIf="tck.tipo_comprobante !== '00'">
+          <span>Op. Gravada:</span>
+          <span>S/ {{ tck.op_gravada | number:'1.2-2' }}</span>
+        </div>
+        <div class="fila-tot" *ngIf="tck.tipo_comprobante !== '00'">
+          <span>IGV (18%):</span>
+          <span>S/ {{ tck.igv | number:'1.2-2' }}</span>
+        </div>
+        <div class="fila-tot descuento-row" *ngIf="tck.descuento > 0">
+          <span>Descuento:</span>
+          <span>- S/ {{ tck.descuento | number:'1.2-2' }}</span>
+        </div>
+        <div class="fila-tot total-destacado">
+          <span>TOTAL PAGADO</span>
+          <strong>S/ {{ tck.total | number:'1.2-2' }}</strong>
+        </div>
+        <div class="letras-box" *ngIf="tck.total_letras">
+          {{ tck.total_letras }}
+        </div>
+      </div>
+    </section>
+
+    <!-- QR y Validación Digital -->
+    <section class="section-box hash-qr-box" *ngIf="tck.qr_texto || tck.qr_base64">
+      <img *ngIf="tck.qr_base64" [src]="tck.qr_base64" alt="QR de verificación" class="qr-img-pub" />
+      <span class="label-validacion">Representación impresa verificada</span>
+      <code class="hash-code" *ngIf="tck.qr_texto">{{ tck.qr_texto }}</code>
+    </section>
+
+    <!-- Acciones: Imprimir / Guardar PDF, Compartir y WhatsApp -->
+    <footer class="taller-footer footer-acciones-pub no-print">
+      <button type="button" class="btn-imprimir-pub" (click)="imprimirComprobante()">
+        🖨️ Imprimir / Guardar PDF
+      </button>
+
+      <button type="button" class="btn-compartir-pub" (click)="compartirEnlace()">
+        {{ avisoCopia() || '🔗 Compartir' }}
+      </button>
+
+      <a
+        *ngIf="tck.emisor?.telefono"
+        class="btn-whatsapp"
+        [href]="obtenerUrlWhatsAppTicket(tck)"
+        target="_blank"
+        rel="noopener"
+      >
+        💬 Consultar por WhatsApp
+      </a>
+    </footer>
+  </div>
+</div>
+
+<!-- Lightbox para ver evidencias en pantalla completa -->
+<div
+  class="lightbox-backdrop no-print"
+  *ngIf="fotoAmpliada() as foto"
+  (click)="cerrarLightbox()"
+>
+  <div class="lightbox-topbar" (click)="$event.stopPropagation()">
+    <span class="lightbox-badge">
+      {{ foto.etapaLabel }} · {{ (fotoActivaIndex() ?? 0) + 1 }} / {{ evidenciasFiltradas().length }}
+    </span>
+    <div class="lightbox-top-actions">
+      <a [href]="foto.url" target="_blank" rel="noopener" class="lightbox-open">
+        ↗ Abrir original
+      </a>
+      <button type="button" class="lightbox-close" (click)="cerrarLightbox()">✕</button>
+    </div>
+  </div>
+
+  <button
+    *ngIf="evidenciasFiltradas().length > 1"
+    type="button"
+    class="lightbox-nav prev"
+    (click)="$event.stopPropagation(); anteriorFoto()"
+    aria-label="Foto anterior"
+  >
+    ‹
+  </button>
+
+  <img
+    [src]="foto.url"
+    [alt]="'Evidencia de ' + foto.etapaLabel"
+    class="lightbox-img"
+    (click)="$event.stopPropagation()"
+  />
+
+  <button
+    *ngIf="evidenciasFiltradas().length > 1"
+    type="button"
+    class="lightbox-nav next"
+    (click)="$event.stopPropagation(); siguienteFoto()"
+    aria-label="Foto siguiente"
+  >
+    ›
+  </button>
+</div>

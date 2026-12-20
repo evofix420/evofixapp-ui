@@ -1,0 +1,332 @@
+<div class="equipo-card">
+  <div class="equipo-header">
+    <div>
+      <h3>👥 Equipo del Taller (Técnicos y Cajeros)</h3>
+      <p class="sub">
+        Crea cuentas con permisos limitados para tu personal sin exponer estadísticas ni configuración.
+      </p>
+    </div>
+    <span class="contador-pill">{{ equipo().length }} usuarios</span>
+  </div>
+
+  <div *ngIf="exito()" class="alerta-ok">✓ {{ exito() }}</div>
+  <div *ngIf="error()" class="alerta-err">⚠️ {{ error() }}</div>
+
+  <!-- Formulario de Alta -->
+  <form class="nuevo-equipo-form" (ngSubmit)="agregarIntegrante()">
+    <div class="campo-eq">
+      <label for="eqNombres">Nombres *</label>
+      <input
+        id="eqNombres"
+        type="text"
+        [(ngModel)]="nuevoUsuario.nombres"
+        name="nombres"
+        placeholder="Ej: Luis"
+        required
+      />
+    </div>
+
+    <div class="campo-eq">
+      <label for="eqApellidos">Apellidos</label>
+      <input
+        id="eqApellidos"
+        type="text"
+        [(ngModel)]="nuevoUsuario.apellido_paterno"
+        name="apellidos"
+        placeholder="Ej: Mendoza"
+      />
+    </div>
+
+    <div class="campo-eq">
+      <label for="eqDni">DNI</label>
+      <input
+        id="eqDni"
+        type="text"
+        maxlength="8"
+        inputmode="numeric"
+        [(ngModel)]="nuevoUsuario.numero_documento"
+        name="dni"
+        placeholder="71234567"
+      />
+    </div>
+
+    <div class="campo-eq">
+      <label for="eqRol">Rol *</label>
+      <select id="eqRol" [(ngModel)]="nuevoUsuario.rol" name="rol">
+        <option value="tecnico">🔧 Técnico (Órdenes y Recepción)</option>
+        <option value="cajero">🧾 Cajero (POS, Caja y Recepción)</option>
+      </select>
+    </div>
+
+    <div class="campo-eq campo-email">
+      <label for="eqEmail">Correo de acceso *</label>
+      <input
+        id="eqEmail"
+        type="email"
+        autocomplete="off"
+        [(ngModel)]="nuevoUsuario.email"
+        name="email"
+        placeholder="tecnico@evofix.pe"
+        required
+      />
+    </div>
+
+    <div class="campo-eq">
+      <label for="eqPassword">Contraseña *</label>
+      <input
+        id="eqPassword"
+        type="password"
+        autocomplete="new-password"
+        [(ngModel)]="nuevoUsuario.password"
+        name="password"
+        placeholder="Mín. 6 caracteres"
+        required
+      />
+    </div>
+
+    <button type="submit" class="btn-crear-eq" [disabled]="guardando()">
+      {{ guardando() ? 'Creando...' : '+ Agregar Personal' }}
+    </button>
+  </form>
+
+  <!-- Estado de carga / vacío -->
+  <p class="estado-eq-msg" *ngIf="cargando() && equipo().length === 0">
+    Cargando integrantes del taller...
+  </p>
+  <p class="estado-eq-msg" *ngIf="!cargando() && equipo().length === 0">
+    Aún no hay usuarios registrados en tu taller.
+  </p>
+
+  <!-- Lista / Tabla de Personal -->
+  <div class="tabla-wrap" *ngIf="equipo().length > 0">
+    <table class="tabla-equipo">
+      <thead>
+        <tr>
+          <th>Integrante</th>
+          <th>Correo</th>
+          <th>Rol</th>
+          <th>Estado</th>
+          <th class="der">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let u of equipo()" [class.inactivo]="!u.activo">
+          <td data-label="Integrante">
+            <strong>{{ u.nombre_completo }}</strong>
+            <small class="dni-sub" *ngIf="u.numero_documento && u.numero_documento !== '00000000'">
+              DNI: {{ u.numero_documento }}
+            </small>
+          </td>
+          <td data-label="Correo">{{ u.email }}</td>
+          <td data-label="Rol">
+            <ng-container *ngIf="esDueno(u.rol); else selectorRolTpl">
+              <span class="rol-pill admin">{{ u.rol | uppercase }}</span>
+            </ng-container>
+            <ng-template #selectorRolTpl>
+              <select
+                class="select-rol-inline"
+                [ngModel]="u.rol"
+                (ngModelChange)="cambiarRol(u, $event)"
+              >
+                <option value="tecnico">TÉCNICO</option>
+                <option value="cajero">CAJERO</option>
+              </select>
+            </ng-template>
+          </td>
+          <td data-label="Estado">
+            <span class="estado-pill" [class.activo]="u.activo">
+              {{ u.activo ? '● Activo' : '○ Suspendido' }}
+            </span>
+          </td>
+          <td data-label="Acciones" class="der td-acciones">
+            <ng-container *ngIf="!esDueno(u.rol) && u.id !== auth.usuarioActual()?.id; else cuentaPrincipalTpl">
+              <div class="acciones-grupo">
+                <button
+                  type="button"
+                  class="btn-mini clave"
+                  (click)="abrirModalClave(u)"
+                  title="Cambiar contraseña"
+                >
+                  🔑 Clave
+                </button>
+                <button
+                  type="button"
+                  class="btn-mini"
+                  [class.suspender]="u.activo"
+                  [class.activar]="!u.activo"
+                  [disabled]="procesandoEstado()"
+                  (click)="toggleActivo(u)"
+                >
+                  {{ u.activo ? 'Bloquear' : 'Activar' }}
+                </button>
+              </div>
+            </ng-container>
+            <ng-template #cuentaPrincipalTpl>
+              <span class="texto-muted">Cuenta principal</span>
+            </ng-template>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal: Restablecer contraseña de integrante -->
+<div class="modal-eq-backdrop" *ngIf="usuarioClave() as u" (click)="cerrarModalClave()">
+  <div
+    class="modal-eq-card"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloClaveEq"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-eq-head">
+      <div>
+        <h4 id="tituloClaveEq">🔑 Restablecer contraseña</h4>
+        <p>{{ u.nombre_completo }} · {{ u.email }}</p>
+      </div>
+      <button
+        type="button"
+        class="modal-eq-close"
+        (click)="cerrarModalClave()"
+        [disabled]="guardandoClave()"
+        aria-label="Cerrar"
+      >
+        ✕
+      </button>
+    </div>
+
+    <form class="modal-eq-body" (ngSubmit)="guardarNuevaClave()" novalidate>
+      <div class="modal-eq-row-top">
+        <span class="modal-eq-rol">{{ u.rol | uppercase }}</span>
+        <button type="button" class="btn-gen-clave" (click)="generarClaveTemporal()">
+          ⚡ Generar clave
+        </button>
+      </div>
+
+      <div class="modal-eq-field">
+        <label for="eqNuevaClave">Nueva contraseña</label>
+        <div class="modal-eq-input-wrap">
+          <input
+            id="eqNuevaClave"
+            name="nuevaClaveEq"
+            [type]="mostrarNuevaClave() ? 'text' : 'password'"
+            autocomplete="new-password"
+            [ngModel]="nuevaClave()"
+            (ngModelChange)="onCampoClaveChange('nueva', $event)"
+            placeholder="Mínimo 6 caracteres"
+          />
+          <button
+            type="button"
+            class="modal-eq-eye"
+            (click)="mostrarNuevaClave.set(!mostrarNuevaClave())"
+            [attr.aria-label]="mostrarNuevaClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+          >
+            {{ mostrarNuevaClave() ? '🙈' : '👁️' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-eq-field">
+        <label for="eqConfirmClave">Confirmar contraseña</label>
+        <div class="modal-eq-input-wrap">
+          <input
+            id="eqConfirmClave"
+            name="confirmarClaveEq"
+            [type]="mostrarConfirmarClave() ? 'text' : 'password'"
+            autocomplete="new-password"
+            [ngModel]="confirmarClave()"
+            (ngModelChange)="onCampoClaveChange('confirmar', $event)"
+            placeholder="Repite la nueva contraseña"
+          />
+          <button
+            type="button"
+            class="modal-eq-eye"
+            (click)="mostrarConfirmarClave.set(!mostrarConfirmarClave())"
+            [attr.aria-label]="mostrarConfirmarClave() ? 'Ocultar confirmación' : 'Mostrar confirmación'"
+          >
+            {{ mostrarConfirmarClave() ? '🙈' : '👁️' }}
+          </button>
+        </div>
+        <small
+          class="modal-eq-mismatch"
+          *ngIf="confirmarClave() && nuevaClave().trim() !== confirmarClave().trim()"
+        >
+          Las contraseñas aún no coinciden.
+        </small>
+      </div>
+
+      <div class="modal-eq-msg err" *ngIf="errorClave()" role="alert">⚠️ {{ errorClave() }}</div>
+      <div class="modal-eq-msg ok" *ngIf="exitoClave()" role="status">✓ {{ exitoClave() }}</div>
+
+      <div class="modal-eq-actions">
+        <button
+          type="button"
+          class="modal-eq-btn sec"
+          (click)="cerrarModalClave()"
+          [disabled]="guardandoClave()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          class="modal-eq-btn prim"
+          [disabled]="guardandoClave() || !!exitoClave()"
+        >
+          {{ guardandoClave() ? 'Guardando...' : 'Guardar clave' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Confirmar bloqueo de integrante -->
+<div class="modal-eq-backdrop" *ngIf="usuarioBloquear() as ub" (click)="cerrarModalBloqueo()">
+  <div
+    class="modal-eq-card modal-eq-sm"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloBloquearEq"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="modal-eq-head">
+      <div>
+        <h4 id="tituloBloquearEq">Suspender acceso</h4>
+        <p>{{ ub.nombre_completo }}</p>
+      </div>
+      <button
+        type="button"
+        class="modal-eq-close"
+        (click)="cerrarModalBloqueo()"
+        [disabled]="procesandoEstado()"
+        aria-label="Cerrar"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="modal-eq-body">
+      <p class="modal-eq-warn">
+        Esta cuenta (<strong>{{ ub.email }}</strong>) no podrá iniciar sesión hasta que la vuelvas a activar. Sus órdenes y registros se conservan.
+      </p>
+      <div class="modal-eq-actions">
+        <button
+          type="button"
+          class="modal-eq-btn sec"
+          (click)="cerrarModalBloqueo()"
+          [disabled]="procesandoEstado()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="modal-eq-btn danger"
+          (click)="confirmarBloqueo()"
+          [disabled]="procesandoEstado()"
+        >
+          {{ procesandoEstado() ? 'Bloqueando...' : 'Sí, bloquear' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

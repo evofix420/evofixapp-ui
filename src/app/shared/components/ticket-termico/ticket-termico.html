@@ -1,0 +1,154 @@
+<div class="ticket-modal-overlay" *ngIf="ticket">
+  <div class="ticket-modal-card">
+    <div class="acciones-no-print">
+      <button type="button" class="btn-imprimir" (click)="imprimir()">🖨️ Imprimir Ticket</button>
+      <button type="button" class="btn-cerrar" (click)="cerrar.emit()">✖ Cerrar</button>
+    </div>
+
+    <div id="area-impresion-ticket" class="ticket-papel">
+      <!-- Cabecera del Emisor -->
+      <div class="centrado">
+        <img
+          *ngIf="ticket.emisor?.logo_url && !logoOculto"
+          [src]="ticket.emisor.logo_url"
+          (error)="onLogoError()"
+          alt="Logo"
+          class="ticket-logo"
+        />
+        <strong class="empresa">{{ ticket.emisor?.nombre_comercial || 'SERVICIO TÉCNICO' }}</strong>
+        <div
+          class="sub-emisor"
+          *ngIf="esComprobanteSunat() && ticket.emisor?.razon_social && ticket.emisor.razon_social !== ticket.emisor.nombre_comercial"
+        >
+          {{ ticket.emisor.razon_social }}
+        </div>
+        <div class="ruc-emisor" *ngIf="ticket.emisor?.ruc">RUC: {{ ticket.emisor.ruc }}</div>
+        <div class="sub-emisor" *ngIf="ticket.emisor?.direccion">{{ ticket.emisor.direccion }}</div>
+        <div class="sub-emisor" *ngIf="ticket.emisor?.telefono">Tel: {{ ticket.emisor.telefono }}</div>
+      </div>
+
+      <!-- Recuadro de Comprobante -->
+      <div class="box-comprobante">
+        <div class="doc-titulo">{{ obtenerTituloDocumento() }}</div>
+        <div class="doc-numero">{{ ticket.numero_documento }}</div>
+      </div>
+
+      <!-- Datos del Cliente y Emisión -->
+      <div class="datos-cliente">
+        <div class="fila-dato">
+          <span>Fecha:</span>
+          <span>{{ ticket.fecha_emision | date:'dd/MM/yyyy HH:mm' }}</span>
+        </div>
+        <div class="fila-dato">
+          <span>Cliente:</span>
+          <strong>{{ obtenerClienteNombre() }}</strong>
+        </div>
+        <div class="fila-dato" *ngIf="ticket.cliente?.numero_documento">
+          <span>{{ ticket.cliente.numero_documento.length === 11 ? 'RUC:' : 'DNI/Doc:' }}</span>
+          <span>{{ ticket.cliente.numero_documento }}</span>
+        </div>
+        <div class="fila-dato" *ngIf="ticket.orden_tracking">
+          <span>Orden Ref:</span>
+          <strong>{{ ticket.orden_tracking }}</strong>
+        </div>
+      </div>
+
+      <div class="linea"></div>
+
+      <!-- Tabla de Productos / Servicios -->
+      <table class="tabla-items">
+        <thead>
+          <tr>
+            <th class="col-cant">CANT</th>
+            <th class="col-desc">DESCRIPCIÓN</th>
+            <th class="col-num">P.U.</th>
+            <th class="col-num">IMP.</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of ticket.items">
+            <td class="col-cant">{{ item.cantidad }}</td>
+            <td class="col-desc">{{ item.descripcion }}</td>
+            <td class="col-num">{{ item.precio_unitario | number:'1.2-2' }}</td>
+            <td class="col-num">{{ item.subtotal | number:'1.2-2' }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="linea"></div>
+
+      <!-- Totales -->
+      <div class="totales">
+        <div class="fila-total" *ngIf="ticket.descuento > 0">
+          <span>DESCUENTO:</span>
+          <span>- S/ {{ ticket.descuento | number:'1.2-2' }}</span>
+        </div>
+
+        <!-- Solo muestra Op. Gravada e IGV en Boleta o Factura -->
+        <ng-container *ngIf="esComprobanteSunat()">
+          <div class="fila-total">
+            <span>OP. GRAVADA:</span>
+            <span>S/ {{ ticket.op_gravada | number:'1.2-2' }}</span>
+          </div>
+          <div class="fila-total">
+            <span>I.G.V. (18%):</span>
+            <span>S/ {{ ticket.igv | number:'1.2-2' }}</span>
+          </div>
+        </ng-container>
+
+        <div class="fila-total total-final">
+          <span>IMPORTE TOTAL:</span>
+          <span>S/ {{ ticket.total | number:'1.2-2' }}</span>
+        </div>
+
+        <!-- Importe en Letras -->
+        <div class="total-letras">
+          {{ obtenerTotalLetras() }}
+        </div>
+      </div>
+
+      <div class="linea"></div>
+
+      <!-- Información de Pago -->
+      <div class="pago-info" *ngIf="ticket.pago">
+        <div class="fila-dato">
+          <span>Método Pago:</span>
+          <strong>{{ ticket.pago.metodo_pago | uppercase }}</strong>
+        </div>
+        <div class="fila-dato" *ngIf="ticket.pago.numero_operacion">
+          <span>N° Operación:</span>
+          <span>{{ ticket.pago.numero_operacion }}</span>
+        </div>
+        <div class="fila-dato" *ngIf="ticket.pago.efectivo_recibido > 0">
+          <span>Efectivo Recibido:</span>
+          <span>S/ {{ ticket.pago.efectivo_recibido | number:'1.2-2' }}</span>
+        </div>
+        <div class="fila-dato" *ngIf="ticket.pago.vuelto > 0">
+          <span>Vuelto:</span>
+          <strong>S/ {{ ticket.pago.vuelto | number:'1.2-2' }}</strong>
+        </div>
+      </div>
+
+      <!-- Código QR -->
+      <div class="centrado qr-box" *ngIf="ticket.qr_base64">
+        <img [src]="ticket.qr_base64" alt="QR Verificación" class="qr-img" />
+      </div>
+
+      <!-- Pie Legal diferenciado -->
+      <div class="centrado pie-legal">
+        <ng-container *ngIf="esComprobanteSunat(); else pieInterno">
+          Representación impresa de la {{ obtenerTituloDocumento() }}.<br />
+          Autorizado mediante Resolución de Superintendencia SUNAT.
+        </ng-container>
+        <ng-template #pieInterno>
+          Comprobante interno de control.<br />
+          Conserve este ticket para cualquier garantía o reclamo.
+        </ng-template>
+      </div>
+
+      <div class="centrado pie-gracias">
+        ¡Gracias por su preferencia!
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,8 +1,21 @@
-import { Component, ElementRef, EventEmitter, OnInit, Output, ViewChild, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  EventEmitter,
+  Input,
+  OnChanges,
+  OnInit,
+  Output,
+  SimpleChanges,
+  ViewChild,
+  inject,
+  signal
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { OrdenesService } from '../../../core/services/ordenes.service';
 import { ConsultasService } from '../../../core/services/consultas.service';
+import type { Cliente } from '../../../core/services/clientes.service';
 import { PatronDesbloqueoComponent } from '../../../shared/components/patron-desbloqueo/patron-desbloqueo';
 import { CamaraEvidenciaComponent } from '../../../shared/components/camara-evidencia/camara-evidencia';
 
@@ -13,14 +26,18 @@ import { CamaraEvidenciaComponent } from '../../../shared/components/camara-evid
   templateUrl: './nueva-orden.html',
   styleUrl: './nueva-orden.css'
 })
-export class NuevaOrdenComponent implements OnInit {
+export class NuevaOrdenComponent implements OnInit, OnChanges {
   private ordenesService = inject(OrdenesService);
   private consultasService = inject(ConsultasService);
 
+  @Input() clientePrecargado: Cliente | null = null;
+  @Output() clientePrecargadoUsado = new EventEmitter<void>();
   @Output() ordenRegistrada = new EventEmitter<any>();
   @ViewChild('inputDoc') inputDocRef?: ElementRef<HTMLInputElement>;
 
   form = this.crearFormularioVacio();
+  private docClienteVinculado = '';
+
   fotos: File[] = [];
   mostrarCamara = signal(true);
 
@@ -86,6 +103,42 @@ export class NuevaOrdenComponent implements OnInit {
     this.cargarOrdenesActivasParaValidacion();
   }
 
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['clientePrecargado'] && this.clientePrecargado) {
+      this.aplicarClientePrecargado(this.clientePrecargado);
+    }
+  }
+
+  private aplicarClientePrecargado(cli: Cliente) {
+    const tipoDoc =
+      cli.tipo_doc_codigo === '6' || cli.tipo_doc_codigo === '4'
+        ? cli.tipo_doc_codigo
+        : '1';
+    const doc = (cli.numero_documento || '').trim();
+
+    this.form.cliente_id = cli.id ?? null;
+    this.docClienteVinculado = this.form.cliente_id ? doc : '';
+    this.form.tipo_doc_codigo = tipoDoc;
+    this.form.numero_documento = doc;
+    this.form.nombres = tipoDoc === '6' ? '' : (cli.nombres || '');
+    this.form.apellido_paterno = tipoDoc === '6' ? '' : (cli.apellido_paterno || '');
+    this.form.apellido_materno = tipoDoc === '6' ? '' : (cli.apellido_materno || '');
+    this.form.razon_social = tipoDoc === '6' ? (cli.razon_social || '') : '';
+    this.form.telefono = cli.telefono || '';
+    this.form.email = cli.email || '';
+
+    this.error.set('');
+    this.estadoBusquedaDoc.set({
+      texto:
+        cli.activo === false
+          ? 'Cliente precargado desde Directorio (inactivo).'
+          : '✓ Cliente cargado desde Directorio',
+      tipo: cli.activo === false ? 'info' : 'ok'
+    });
+
+    queueMicrotask(() => this.clientePrecargadoUsado.emit());
+  }
+
   private cargarOrdenesActivasParaValidacion() {
     this.ordenesService.listarOrdenes('', '').subscribe({
       next: (res: any) => {
@@ -109,7 +162,13 @@ export class NuevaOrdenComponent implements OnInit {
     const encontrada =
       this.ordenesActivasCache().find(o => {
         const est = String(o.estado || '').toLowerCase();
-        const activa = est !== 'entregado' && est !== 'finalizado' && est !== 'cancelado';
+        const activa =
+          est !== 'entregado' &&
+          est !== 'entregada' &&
+          est !== 'finalizado' &&
+          est !== 'finalizada' &&
+          est !== 'cancelado' &&
+          est !== 'cancelada';
         const imeiOrden = String(o.serie_imei || '').replace(/[\s-]+/g, '').toLowerCase();
         return activa && imeiOrden === imeiLimpio;
       }) || null;
@@ -119,6 +178,7 @@ export class NuevaOrdenComponent implements OnInit {
 
   crearFormularioVacio() {
     return {
+      cliente_id: null as number | null,
       tipo_doc_codigo: '1',
       numero_documento: '',
       nombres: '',
@@ -126,6 +186,7 @@ export class NuevaOrdenComponent implements OnInit {
       apellido_materno: '',
       razon_social: '',
       telefono: '',
+      email: '',
       modelo: '',
       color: '',
       serie_imei: '',
@@ -173,6 +234,7 @@ export class NuevaOrdenComponent implements OnInit {
 
   private ejecutarLimpiezaFormulario() {
     this.form = this.crearFormularioVacio();
+    this.docClienteVinculado = '';
     this.fotos = [];
     this.checklistSeleccionado.set([]);
     this.estadoBusquedaDoc.set(null);
@@ -191,6 +253,9 @@ export class NuevaOrdenComponent implements OnInit {
 
   onTipoDocChange() {
     this.estadoBusquedaDoc.set(null);
+    this.form.cliente_id = null;
+    this.docClienteVinculado = '';
+
     if (this.form.tipo_doc_codigo === '6') {
       this.form.nombres = '';
       this.form.apellido_paterno = '';
@@ -201,9 +266,19 @@ export class NuevaOrdenComponent implements OnInit {
   }
 
   buscarDocumento() {
-    const doc = this.form.numero_documento.trim();
+    const doc = this.form.numero_documento.trim().replace(/\s+/g, '');
     if (!doc) {
       this.estadoBusquedaDoc.set({ texto: 'Ingresa un DNI o RUC para buscar.', tipo: 'info' });
+      return;
+    }
+
+    if (doc === '00000000') {
+      this.form.cliente_id = null;
+      this.docClienteVinculado = '';
+      this.estadoBusquedaDoc.set({
+        texto: 'El documento 00000000 está reservado para CLIENTES VARIOS.',
+        tipo: 'info'
+      });
       return;
     }
 
@@ -213,7 +288,7 @@ export class NuevaOrdenComponent implements OnInit {
       this.form.tipo_doc_codigo = '1';
     }
 
-    if (doc.length !== 8 && doc.length !== 11) {
+    if (!/^\d{8}$/.test(doc) && !/^\d{11}$/.test(doc)) {
       this.estadoBusquedaDoc.set({
         texto: 'La búsqueda automática aplica a DNI (8 dígitos) o RUC (11 dígitos).',
         tipo: 'info'
@@ -221,32 +296,75 @@ export class NuevaOrdenComponent implements OnInit {
       return;
     }
 
+    this.form.numero_documento = doc;
     this.buscandoDoc.set(true);
     this.estadoBusquedaDoc.set(null);
     this.error.set('');
 
     this.consultasService.buscarDocumento(doc).subscribe({
-      next: (res: any) => {
+      next: (res) => {
         this.buscandoDoc.set(false);
-        const d = res.datos || res.data || res;
-        if (d && (d.nombres || d.razon_social)) {
+        const d = res?.datos;
+
+        if (!res?.ok || !d) {
+          this.form.cliente_id = null;
+          this.docClienteVinculado = '';
+          this.estadoBusquedaDoc.set({
+            texto: res?.mensaje || 'Sin resultados automáticos. Completa los datos manualmente.',
+            tipo: 'info'
+          });
+          return;
+        }
+
+        if (d.reservado || d.numero_documento === '00000000') {
+          this.form.cliente_id = null;
+          this.docClienteVinculado = '';
+          this.estadoBusquedaDoc.set({
+            texto: 'El documento 00000000 está reservado para CLIENTES VARIOS.',
+            tipo: 'info'
+          });
+          return;
+        }
+
+        if (d.nombres || d.razon_social) {
           this.form.nombres = d.nombres || '';
           this.form.apellido_paterno = d.apellido_paterno || '';
           this.form.apellido_materno = d.apellido_materno || '';
           this.form.razon_social = d.razon_social || '';
           if (d.telefono) this.form.telefono = d.telefono;
-          this.estadoBusquedaDoc.set({ texto: '✓ Datos encontrados', tipo: 'ok' });
+          if (d.email) this.form.email = d.email;
+
+          if (res.origen === 'local' && d.id) {
+            this.form.cliente_id = d.id;
+            this.docClienteVinculado = doc;
+            this.estadoBusquedaDoc.set({
+              texto:
+                d.activo === false
+                  ? 'Cliente encontrado en tu taller (actualmente inactivo).'
+                  : '✓ Cliente encontrado en tu taller',
+              tipo: d.activo === false ? 'info' : 'ok'
+            });
+          } else {
+            this.form.cliente_id = null;
+            this.docClienteVinculado = '';
+            this.estadoBusquedaDoc.set({
+              texto: doc.length === 11 ? '✓ Datos cargados desde SUNAT' : '✓ Datos cargados desde RENIEC',
+              tipo: 'ok'
+            });
+          }
         } else {
+          this.form.cliente_id = null;
+          this.docClienteVinculado = '';
           this.estadoBusquedaDoc.set({
             texto: 'Sin resultados automáticos. Completa los datos manualmente.',
             tipo: 'info'
           });
         }
       },
-      error: () => {
+      error: (err) => {
         this.buscandoDoc.set(false);
         this.estadoBusquedaDoc.set({
-          texto: 'No se pudo consultar en línea. Puedes llenar los datos manualmente.',
+          texto: err?.error?.mensaje || 'No se pudo consultar en línea. Puedes llenar los datos manualmente.',
           tipo: 'info'
         });
       }
@@ -321,6 +439,7 @@ export class NuevaOrdenComponent implements OnInit {
   private ejecutarRegistroOrden() {
     const total = Math.max(0, Number(this.form.costo_total || 0));
     const adelanto = Math.max(0, Number(this.form.adelanto || 0));
+    const docActual = this.form.numero_documento.trim();
 
     this.guardando.set(true);
     this.error.set('');
@@ -334,10 +453,18 @@ export class NuevaOrdenComponent implements OnInit {
       .filter(Boolean)
       .join(' | ');
 
+    // Solo enviar cliente_id si el documento no fue cambiado manualmente después de precargar/buscar
+    const clienteIdValido =
+      this.form.cliente_id && this.docClienteVinculado === docActual
+        ? this.form.cliente_id
+        : null;
+
+    const { cliente_id: _ignorado, ...restoForm } = this.form;
     const payload = {
-      ...this.form,
-      numero_documento: this.form.numero_documento.trim(),
+      ...restoForm,
+      numero_documento: docActual,
       telefono: (this.form.telefono || '').trim(),
+      email: (this.form.email || '').trim(),
       modelo: this.form.modelo.trim(),
       color: (this.form.color || '').trim(),
       serie_imei: (this.form.serie_imei || '').trim(),
@@ -348,6 +475,9 @@ export class NuevaOrdenComponent implements OnInit {
     };
 
     const formData = new FormData();
+    if (clienteIdValido) {
+      formData.append('cliente_id', String(clienteIdValido));
+    }
     Object.entries(payload).forEach(([key, value]) => {
       formData.append(key, value !== null && value !== undefined ? String(value) : '');
     });
@@ -384,7 +514,12 @@ export class NuevaOrdenComponent implements OnInit {
           this.ordenesActivasCache.update(prev => [res.orden, ...prev]);
         }
 
+        const advertencias: string[] = Array.isArray(res.advertencias) ? res.advertencias : [];
         this.ejecutarLimpiezaFormulario();
+        if (advertencias.length > 0) {
+          this.error.set(advertencias.join(' '));
+        }
+
         this.ordenRegistrada.emit(res.orden);
       },
       error: (err: any) => {
@@ -397,6 +532,15 @@ export class NuevaOrdenComponent implements OnInit {
   cerrarModalQr() {
     this.ordenCreada.set(null);
     this.ejecutarLimpiezaFormulario();
+  }
+
+  private escaparHtml(valor: unknown): string {
+    return String(valor ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   imprimirTicketQr() {
@@ -468,8 +612,13 @@ export class NuevaOrdenComponent implements OnInit {
     const data = this.ordenCreada();
     if (!data) return;
 
-    const clave = data.claveEquipo || data.orden.clave_equipo || 'Sin PIN';
-    const patron = data.patronDesbloqueo || data.orden.patron_desbloqueo;
+    const clave = this.escaparHtml(data.claveEquipo || data.orden.clave_equipo || 'Sin PIN');
+    const patronRaw = data.patronDesbloqueo || data.orden.patron_desbloqueo;
+    const patron = patronRaw ? this.escaparHtml(patronRaw) : '';
+    const tracking = this.escaparHtml(data.qr.codigo_tracking);
+    const modelo = this.escaparHtml(data.orden.modelo);
+    const cliente = this.escaparHtml(data.nombreCliente);
+    const falla = this.escaparHtml(data.orden.falla_reportada || '—');
 
     const ventana = window.open('', '_blank', 'width=260,height=180');
     if (!ventana) return;
@@ -479,7 +628,7 @@ export class NuevaOrdenComponent implements OnInit {
       <html lang="es">
       <head>
         <meta charset="UTF-8" />
-        <title>Etiqueta ${data.qr.codigo_tracking}</title>
+        <title>Etiqueta ${tracking}</title>
         <style>
           @page { size: 50mm 25mm; margin: 1mm; }
           * { box-sizing: border-box; color: #000; }
@@ -497,11 +646,11 @@ export class NuevaOrdenComponent implements OnInit {
       </head>
       <body>
         <div class="top">
-          <span>${data.qr.codigo_tracking}</span>
-          <span>${data.orden.modelo}</span>
+          <span>${tracking}</span>
+          <span>${modelo}</span>
         </div>
-        <div class="row"><strong>Cli:</strong> ${data.nombreCliente}</div>
-        <div class="row"><strong>Falla:</strong> ${data.orden.falla_reportada || '—'}</div>
+        <div class="row"><strong>Cli:</strong> ${cliente}</div>
+        <div class="row"><strong>Falla:</strong> ${falla}</div>
         <div class="row clave">PIN: ${clave} ${patron ? '| Patrón: ' + patron : ''}</div>
         <script>
           window.onload = function() { window.focus(); window.print(); window.close(); };
@@ -517,13 +666,17 @@ export class NuevaOrdenComponent implements OnInit {
     if (!data) return;
 
     const tel = data.telefonoCliente.replace(/\D/g, '');
-    const numero = tel.length === 9 ? `51${tel}` : tel;
+    let numero = tel;
+    if (numero && !numero.startsWith('51') && numero.length <= 9) {
+      numero = `51${numero}`;
+    }
+
     const texto = `Hola ${data.nombreCliente}, tu equipo (${data.orden.modelo}) fue registrado con la orden *${data.qr.codigo_tracking}*.\n\nPuedes ver el estado en tiempo real aquí:\n${data.qr.url_consulta}`;
 
     const url = numero
       ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`
       : `https://wa.me/?text=${encodeURIComponent(texto)}`;
 
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 }

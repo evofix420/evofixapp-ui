@@ -1,10 +1,21 @@
-import { Component, EventEmitter, Input, OnChanges, OnInit, Output, inject, signal } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  OnInit,
+  Output,
+  SimpleChanges,
+  inject,
+  signal
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductosService } from '../../../core/services/productos.service';
 import { OrdenesService } from '../../../core/services/ordenes.service';
 import { VentasService } from '../../../core/services/ventas.service';
 import { ConsultasService } from '../../../core/services/consultas.service';
+import type { Cliente } from '../../../core/services/clientes.service';
 import { NotificacionService } from '../../../core/services/notificacion.service';
 import { EscanerCodigoComponent } from '../../../shared/components/escaner-codigo/escaner-codigo';
 import { TicketTermicoComponent } from '../../../shared/components/ticket-termico/ticket-termico';
@@ -24,6 +35,8 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
   private notiService = inject(NotificacionService);
 
   @Input() ordenParaCobrar: any = null;
+  @Input() clientePrecargado: Cliente | null = null;
+  @Output() clientePrecargadoUsado = new EventEmitter<void>();
   @Output() ventaEmitida = new EventEmitter<void>();
 
   productosCatalogo = signal<any[]>([]);
@@ -48,6 +61,9 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
   clienteNombre = '';
   clienteDatosReniec: any = null;
   buscandoCliente = signal(false);
+
+  private clienteIdSeleccionado: number | null = null;
+  private docClienteVinculado = '';
 
   ordenVinculada: any = null;
   mensajeError = signal('');
@@ -84,10 +100,76 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     this.cargarCatalogosAuxiliares();
   }
 
-  ngOnChanges() {
-    if (this.ordenParaCobrar) {
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['ordenParaCobrar'] && this.ordenParaCobrar) {
       this.cargarOrdenParaCobro(this.ordenParaCobrar);
     }
+    if (changes['clientePrecargado'] && this.clientePrecargado) {
+      this.aplicarClientePrecargado(this.clientePrecargado);
+    }
+  }
+
+  private aplicarClientePrecargado(cli: Cliente) {
+    const tipoDoc =
+      cli.tipo_doc_codigo === '6' || cli.tipo_doc_codigo === '4'
+        ? cli.tipo_doc_codigo
+        : '1';
+    const doc = (cli.numero_documento || '').trim().replace(/\s+/g, '');
+    const nombreCompleto =
+      cli.nombre_completo?.trim() ||
+      (tipoDoc === '6'
+        ? (cli.razon_social || '').trim()
+        : [cli.nombres, cli.apellido_paterno, cli.apellido_materno]
+            .filter(Boolean)
+            .join(' ')
+            .trim());
+
+    let avisoOrdenDesvinculada = false;
+    if (this.ordenVinculada && Number(this.ordenVinculada.cliente_id) !== Number(cli.id)) {
+      this.limpiarCarrito();
+      avisoOrdenDesvinculada = true;
+    }
+
+    this.clienteIdSeleccionado = cli.id ?? null;
+    this.docClienteVinculado = this.clienteIdSeleccionado ? doc : '';
+    this.clienteDocNum = doc;
+    this.clienteNombre = nombreCompleto;
+    this.clienteDatosReniec = {
+      id: cli.id ?? null,
+      tipo_doc_codigo: tipoDoc,
+      numero_documento: doc,
+      nombres: tipoDoc === '6' ? '' : (cli.nombres || ''),
+      apellido_paterno: tipoDoc === '6' ? '' : (cli.apellido_paterno || ''),
+      apellido_materno: tipoDoc === '6' ? '' : (cli.apellido_materno || ''),
+      razon_social: tipoDoc === '6' ? (cli.razon_social || '') : '',
+      nombre_completo: nombreCompleto,
+      direccion: cli.direccion || '',
+      activo: cli.activo !== false
+    };
+
+    if (tipoDoc === '6') {
+      this.tipoComprobante = '01';
+    } else if (this.tipoComprobante === '01') {
+      this.tipoComprobante = '00';
+    }
+
+    this.mensajeError.set('');
+
+    const etiqueta = nombreCompleto || doc;
+    const detalleExtra = avisoOrdenDesvinculada
+      ? ' (se desvinculó la orden anterior)'
+      : cli.activo === false
+        ? ' (cliente inactivo)'
+        : '';
+
+    this.notiService.mostrar(
+      'Cliente cargado en POS',
+      `${etiqueta}${detalleExtra}`,
+      cli.activo === false || avisoOrdenDesvinculada ? 'info' : 'success',
+      3000
+    );
+
+    queueMicrotask(() => this.clientePrecargadoUsado.emit());
   }
 
   private cargarOrdenParaCobro(orden: any) {
@@ -101,9 +183,21 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
       return;
     }
 
+    if (
+      this.clienteIdSeleccionado !== null &&
+      Number(orden.cliente_id) !== Number(this.clienteIdSeleccionado)
+    ) {
+      this.clienteIdSeleccionado = null;
+      this.docClienteVinculado = '';
+    }
+
     this.mensajeError.set('');
     this.ordenVinculada = orden;
-    const equipoTexto = [orden.marca, orden.modelo].filter(Boolean).join(' ') || 'Equipo';
+    const marcaNombre =
+      typeof orden.marca === 'string'
+        ? orden.marca
+        : orden.marcas?.nombre || orden.marca?.nombre || '';
+    const equipoTexto = [marcaNombre, orden.modelo].filter(Boolean).join(' ') || 'Equipo';
 
     this.carrito.set([
       {
@@ -172,10 +266,18 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
   }
 
   onClienteDocChange() {
-    const num = this.clienteDocNum.trim();
-    this.clienteDatosReniec = null;
+    const num = this.clienteDocNum.trim().replace(/\s+/g, '');
 
-    if (num.length !== 8 && num.length !== 11) return;
+    if (num && num === this.docClienteVinculado && this.clienteIdSeleccionado !== null) {
+      return;
+    }
+
+    this.clienteDatosReniec = null;
+    this.clienteIdSeleccionado = null;
+    this.docClienteVinculado = '';
+
+    if (num === '00000000') return;
+    if (!/^\d{8}$/.test(num) && !/^\d{11}$/.test(num)) return;
 
     if (num.length === 11 && this.tipoComprobante !== '01') {
       this.tipoComprobante = '01';
@@ -185,9 +287,27 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     this.consultasService.buscarDocumento(num).subscribe({
       next: (res) => {
         this.buscandoCliente.set(false);
-        if (res.ok && res.datos) {
-          this.clienteDatosReniec = res.datos;
-          this.clienteNombre = res.datos.nombre_completo || res.datos.razon_social || '';
+        if (this.clienteDocNum.trim().replace(/\s+/g, '') !== num) return;
+
+        if (res?.ok && res.datos) {
+          const d = res.datos;
+          if (d.reservado) return;
+
+          this.clienteDatosReniec = d;
+          this.clienteNombre = d.nombre_completo || d.razon_social || '';
+
+          if (res.origen === 'local' && d.id) {
+            this.clienteIdSeleccionado = d.id;
+            this.docClienteVinculado = num;
+            if (d.activo === false) {
+              this.notiService.mostrar(
+                'Cliente inactivo',
+                `${this.clienteNombre || num} está marcado como inactivo en el directorio.`,
+                'info',
+                3500
+              );
+            }
+          }
         }
       },
       error: () => this.buscandoCliente.set(false)
@@ -432,12 +552,16 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
   }
 
   emitirVenta() {
+    if (this.procesando()) return;
+
     if (this.carrito().length === 0) {
       this.mensajeError.set('Agrega al menos un producto o servicio para cobrar');
       return;
     }
 
-    if (this.tipoComprobante === '01' && (this.clienteDocNum.trim().length !== 11 || !this.clienteNombre.trim())) {
+    const docLimpio = this.clienteDocNum.trim().replace(/\s+/g, '');
+
+    if (this.tipoComprobante === '01' && (!/^\d{11}$/.test(docLimpio) || !this.clienteNombre.trim())) {
       this.mensajeError.set('Para Factura debes ingresar RUC de 11 dígitos y Razón Social');
       return;
     }
@@ -458,9 +582,15 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
     const efectivoIngresado = this.metodoPago === 'efectivo' ? Number(this.efectivoRecibido || 0) : 0;
     const vueltoFinal = this.vueltoCalculado();
 
+    const clienteIdDirectorio =
+      this.clienteIdSeleccionado && this.docClienteVinculado === docLimpio
+        ? this.clienteIdSeleccionado
+        : null;
+    const clienteIdFinal = this.ordenVinculada?.cliente_id || clienteIdDirectorio || null;
+
     const payload: any = {
       tipo_comprobante: this.tipoComprobante,
-      cliente_id: this.ordenVinculada?.cliente_id || null,
+      cliente_id: clienteIdFinal,
       orden_id: this.ordenVinculada?.id || null,
       items: this.carrito(),
       descuento: Number(this.descuento || 0),
@@ -469,11 +599,11 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
       monto_pagado: this.montoACobrarAhora()
     };
 
-    if (!this.ordenVinculada && this.clienteDocNum.trim()) {
-      const docLimpio = this.clienteDocNum.trim();
-      const esRuc = docLimpio.length === 11;
+    if (!this.ordenVinculada && !clienteIdDirectorio && docLimpio) {
+      const esRuc = /^\d{11}$/.test(docLimpio);
+      const tipoDoc = this.clienteDatosReniec?.tipo_doc_codigo || (esRuc ? '6' : '1');
       payload.cliente_nuevo = {
-        tipo_doc_codigo: esRuc ? '6' : '1',
+        tipo_doc_codigo: tipoDoc,
         numero_documento: docLimpio,
         nombres: esRuc ? null : (this.clienteDatosReniec?.nombres || this.clienteNombre.trim()),
         apellido_paterno: esRuc ? null : (this.clienteDatosReniec?.apellido_paterno || ''),
@@ -493,6 +623,9 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
         }
         this.ticketGenerado.set(ticket);
 
+        if (res.advertencias?.length > 0) {
+          this.notiService.mostrar('Aviso al emitir', res.advertencias.join(' '), 'info', 4500);
+        }
         if (res.alertas_stock?.length > 0) {
           this.notiService.notificarStockBajo(res.alertas_stock);
         }
@@ -502,6 +635,8 @@ export class PuntoVentaComponent implements OnInit, OnChanges {
         this.clienteDocNum = '';
         this.clienteNombre = '';
         this.clienteDatosReniec = null;
+        this.clienteIdSeleccionado = null;
+        this.docClienteVinculado = '';
         this.numeroOperacion = '';
         this.cargarCatalogo();
       },

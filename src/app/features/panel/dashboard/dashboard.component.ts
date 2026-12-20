@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
 import { VentasService } from '../../../core/services/ventas.service';
+import type { Cliente } from '../../../core/services/clientes.service';
 import { NotificacionService } from '../../../core/services/notificacion.service';
 import { ToastNotificacionesComponent } from '../../../shared/components/toast-notificaciones/toast-notificaciones';
 import { ResumenEstadisticasComponent } from './resumen-estadisticas/resumen-estadisticas';
@@ -53,6 +54,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   tabActiva = signal<TabPanel>('estadisticas');
   ordenSeleccionadaParaCobro = signal<any>(null);
+  clienteParaNuevaOrden = signal<Cliente | null>(null);
+  clienteParaPos = signal<Cliente | null>(null);
   productosBajoStock = signal<any[]>([]);
   panelAlertasAbierto = signal(false);
 
@@ -143,8 +146,40 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   irACobrarOrden(orden: any) {
+    this.clienteParaPos.set(null);
     this.ordenSeleccionadaParaCobro.set(orden);
     this.tabActiva.set('pos');
+  }
+
+  irANuevaOrdenDesdeCliente(cliente: Cliente) {
+    if (!this.puedeVerTab('nueva')) return;
+    this.panelAlertasAbierto.set(false);
+    this.clienteParaNuevaOrden.set({ ...cliente });
+    this.tabActiva.set('nueva');
+  }
+
+  limpiarClienteParaNuevaOrden() {
+    this.clienteParaNuevaOrden.set(null);
+  }
+
+  irAPosDesdeCliente(cliente: Cliente) {
+    if (!this.puedeVerTab('pos')) {
+      this.notiService.mostrar(
+        'Acceso restringido',
+        'Tu rol no tiene acceso al Punto de Venta (POS).',
+        'info',
+        3000
+      );
+      return;
+    }
+    this.panelAlertasAbierto.set(false);
+    this.ordenSeleccionadaParaCobro.set(null);
+    this.clienteParaPos.set({ ...cliente });
+    this.tabActiva.set('pos');
+  }
+
+  limpiarClienteParaPos() {
+    this.clienteParaPos.set(null);
   }
 
   // =========================================================

@@ -179,11 +179,15 @@
 
     <app-nueva-orden
       *ngIf="tabActiva() === 'nueva' && puedeVerTab('nueva')"
+      [clientePrecargado]="clienteParaNuevaOrden()"
+      (clientePrecargadoUsado)="limpiarClienteParaNuevaOrden()"
     ></app-nueva-orden>
 
     <app-punto-venta
       *ngIf="tabActiva() === 'pos' && puedeVerTab('pos')"
       [ordenParaCobrar]="ordenSeleccionadaParaCobro()"
+      [clientePrecargado]="clienteParaPos()"
+      (clientePrecargadoUsado)="limpiarClienteParaPos()"
       (ventaEmitida)="verificarStockBajo(false)"
     ></app-punto-venta>
 
@@ -193,6 +197,9 @@
 
     <app-clientes
       *ngIf="tabActiva() === 'clientes' && puedeVerTab('clientes')"
+      [habilitarAtajos]="true"
+      (nuevaOrden)="irANuevaOrdenDesdeCliente($event)"
+      (enviarAPos)="irAPosDesdeCliente($event)"
     ></app-clientes>
 
     <app-historial-ventas

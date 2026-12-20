@@ -137,6 +137,43 @@ tr.inactivo { opacity: .66; background: #f8fafc; }
 .saldo-rojo { color: #b91c1c; }
 
 /* RESPONSIVE */
+@media (min-width: 1024px) {
+  .tabla-responsive th,
+  .tabla-responsive td {
+    padding-left: .48rem;
+    padding-right: .48rem;
+  }
+
+  .tabla-responsive th:first-child,
+  .tabla-responsive tr:not(.fila-vacia) td:first-child {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .tabla-responsive th.der,
+  .tabla-responsive td.acciones {
+    width: 1%;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  .tabla-responsive td.col-cliente {
+    min-width: 185px;
+  }
+
+  .tabla-responsive .acciones-grupo {
+    flex-wrap: nowrap;
+    gap: .26rem;
+    white-space: nowrap;
+  }
+
+  .tabla-responsive .acciones-grupo .btn-mini {
+    padding: .34rem .5rem;
+    font-size: .72rem;
+    line-height: 1.2;
+  }
+}
+
 @media (max-width: 768px) {
   .cli-card { padding: 1rem .8rem; }
   .tabla-responsive { overflow-x: visible; }

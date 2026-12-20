@@ -121,8 +121,22 @@
           <td data-label="Acciones" class="acciones">
             <div class="acciones-grupo">
               <ng-container *ngIf="habilitarAtajos && cli.activo !== false">
-                <button type="button" class="btn-mini orden" (click)="emitirNuevaOrden(cli)">+ Orden</button>
-                <button type="button" class="btn-mini pos" (click)="emitirEnviarAPos(cli)">POS</button>
+                <button
+                  type="button"
+                  class="btn-mini orden"
+                  title="Crear nueva orden de servicio"
+                  (click)="emitirNuevaOrden(cli)"
+                >
+                  + Orden
+                </button>
+                <button
+                  type="button"
+                  class="btn-mini pos"
+                  title="Enviar cliente al Punto de Venta"
+                  (click)="emitirEnviarAPos(cli)"
+                >
+                  POS
+                </button>
               </ng-container>
               <button type="button" class="btn-mini hist" (click)="abrirHistorial(cli)">Historial</button>
               <button type="button" class="btn-mini edit" (click)="abrirModalEditar(cli)">Editar</button>
@@ -445,7 +459,13 @@
             </div>
             <div class="sub-text">
               {{ v.creado_en | date:'dd/MM/yyyy HH:mm' }}
-              <ng-container *ngIf="v.tipo_comprobante"> · {{ v.tipo_comprobante }}</ng-container>
+              <ng-container *ngIf="v.tipo_comprobante" [ngSwitch]="v.tipo_comprobante">
+                ·
+                <ng-container *ngSwitchCase="'00'">Nota de Venta</ng-container>
+                <ng-container *ngSwitchCase="'03'">Boleta</ng-container>
+                <ng-container *ngSwitchCase="'01'">Factura</ng-container>
+                <ng-container *ngSwitchDefault>{{ v.tipo_comprobante }}</ng-container>
+              </ng-container>
             </div>
             <div class="hist-montos">
               <span *ngIf="v.descuento > 0">Desc.: S/ {{ v.descuento | number:'1.2-2' }}</span>
